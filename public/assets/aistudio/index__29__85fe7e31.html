@@ -1,0 +1,3121 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>OSINT Veiligheidsdashboard — Midden-Oosten, Oekraïne & Nederland</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #090d16;
+    --panel: #111827;
+    --panel-2: #1e293b;
+    --border: #2d3748;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --red: #ef4444;
+    --orange: #f59e0b;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --green: #10b981;
+    --pink: #ec4899;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  html, body { width: 100%; max-width: 100vw; overflow-x: hidden; background: var(--bg); color: var(--text); }
+  body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* HEADER */
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    z-index: 30;
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); flex-shrink: 0; box-shadow: 0 0 0 0 rgba(16,185,129,0.7); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.7); } 70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+  .title-group h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; line-height: 1.25; }
+  .title-group p { font-size: 11px; color: var(--muted); }
+
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .clock-box { background: var(--bg); border: 1px solid var(--border); padding: 6px 10px; border-radius: 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .clock-box span { color: var(--orange); font-weight: 700; }
+
+  button, a.btn-link {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    min-height: 34px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  button:hover, a.btn-link:hover { background: #334155; }
+  button.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  button.primary:hover { background: #1d4ed8; }
+  button.excel-btn { background: #059669; border-color: #10b981; color: #fff; }
+  button.excel-btn:hover { background: #047857; }
+  button.sitrep-btn { background: #7c3aed; border-color: #8b5cf6; color: #fff; }
+  button.sitrep-btn:hover { background: #6d28d9; }
+  button.active-toggle { background: rgba(16,185,129,0.16); border-color: var(--green); color: #34d399; }
+  button.sync-on { background: rgba(6,182,212,0.18); border-color: var(--cyan); color: #67e8f9; }
+
+  /* REGIO-BALK: Strakke horizontale scrolbare pill-rij + compacte acties */
+  .region-bar {
+    background: #0d1320;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .region-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+  .region-pills::-webkit-scrollbar { display: none; }
+  .region-select-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 0 8px;
+    height: 32px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+  .region-select-wrap select {
+    width: auto;
+    min-height: 28px;
+    padding: 2px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    border: none;
+    background: transparent;
+    color: #fff;
+  }
+  .region-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 5px 12px;
+    height: 32px;
+    min-height: 32px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .region-btn:hover { color: #fff; border-color: #64748b; }
+  .region-btn.active { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+  .region-count { font-size: 10.5px; background: rgba(255,255,255,0.15); padding: 1px 6px; border-radius: 99px; margin-left: 3px; }
+  .region-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  /* MAIN LAYOUT */
+  .main { display: flex; flex: 1; overflow: hidden; min-width: 0; }
+  .map-wrap { flex: 1; position: relative; background: #0c1322; overflow: hidden; min-width: 0; }
+  #map-canvas { width: 100%; height: 100%; z-index: 1; }
+
+  .map-mode-banner {
+    position: absolute; top: 12px; right: 12px;
+    background: rgba(17,24,39,0.94); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+    font-size: 11px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    z-index: 500;
+  }
+  .status-pill { padding: 2px 8px; border-radius: 99px; font-weight: 700; font-size: 10.5px; background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+
+  .map-layers-box {
+    position: absolute; top: 50px; right: 12px;
+    background: rgba(17,24,39,0.94); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    font-size: 11px; z-index: 500; display: flex; flex-direction: column; gap: 6px;
+    width: 235px;
+  }
+  .layer-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; }
+  .layer-toggle-row input { width: auto; accent-color: #3b82f6; cursor: pointer; }
+  .layer-sub-box { font-size: 10.5px; color: #cbd5e1; background: rgba(15,23,42,0.9); border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; line-height: 1.4; }
+
+  .route-alert-box {
+    position: absolute; bottom: 12px; right: 12px; width: 340px; max-width: calc(100% - 24px);
+    background: rgba(17,24,39,0.94); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    font-size: 11px; z-index: 500; display: flex; flex-direction: column; gap: 6px;
+  }
+  .route-status-ok { color: #34d399; font-weight: 600; }
+  .route-status-warn { color: #fca5a5; font-weight: 700; }
+
+  .legend {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(17,24,39,0.94); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 11px;
+    font-size: 11px; display: flex; flex-direction: column; gap: 4px;
+    z-index: 500;
+  }
+  .leg-item { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  .detail-card {
+    position: absolute; top: 84px; left: 12px; width: 340px; max-width: calc(100% - 24px);
+    background: rgba(17,24,39,0.96); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    z-index: 500;
+  }
+  .leaflet-top.leaflet-left { z-index: 700 !important; }
+  .detail-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
+  .badge.news { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+  .badge.incident { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+  .badge.threat { background: rgba(168,85,247,0.2); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+  .badge.protest { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+  .badge.security { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); }
+  .badge.ci { background: rgba(236,72,153,0.22); color: #f9a8d4; border: 1px solid rgba(236,72,153,0.45); }
+
+  .detail-card h3 { font-size: 13.5px; margin-bottom: 4px; line-height: 1.35; }
+  .detail-card .meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .detail-card p { font-size: 12px; line-height: 1.5; color: #e2e8f0; }
+
+  /* ZIJPANEEL (FEED & TABS) */
+  aside {
+    width: 560px; min-width: 420px; max-width: 48vw;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 25;
+  }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; background: #0f172a; }
+  .tab { flex: 1; padding: 10px 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.active { color: #fff; border-bottom-color: var(--blue); background: rgba(59,130,246,0.1); }
+
+  .search-bar { padding: 10px 14px 0 14px; flex-shrink: 0; }
+  .filter-bar { padding: 8px 14px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+  .chip { font-size: 11px; padding: 4px 10px; min-height: 26px; display: inline-flex; align-items: center; border-radius: 99px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer; }
+  .chip.active { background: var(--panel-2); color: #fff; border-color: #64748b; }
+
+  .tab-content { flex: 1; overflow-y: auto; padding: 14px; display: none; flex-direction: column; gap: 12px; }
+  .tab-content.active { display: flex; }
+
+  .card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px;
+    cursor: pointer; transition: border-color 0.15s;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .card:hover, .card.selected { border-color: #60a5fa; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+  .card-title { font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+  .card-time { font-size: 11px; color: var(--orange); font-weight: 600; white-space: nowrap; }
+  .card-desc { font-size: 12.5px; color: #cbd5e1; line-height: 1.55; }
+  .card-footer { margin-top: 6px; padding-top: 7px; border-top: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; flex-wrap: wrap; }
+  .source-tag { color: var(--muted); font-weight: 600; }
+  .card-link { color: #60a5fa; text-decoration: none; font-weight: 600; }
+  .card-link:hover { text-decoration: underline; }
+  .nl-pill { font-size: 10px; color: #34d399; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 1px 5px; border-radius: 4px; margin-left: 3px; }
+  .bundle-pill { font-size: 10px; color: #fcd34d; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35); padding: 1px 6px; border-radius: 4px; margin-left: 3px; font-weight: 700; }
+
+  .rel-high { font-size: 10px; color: #34d399; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.38); padding: 1px 6px; border-radius: 4px; margin-left: 3px; font-weight: 700; }
+  .rel-med  { font-size: 10px; color: #fcd34d; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.38); padding: 1px 6px; border-radius: 4px; margin-left: 3px; font-weight: 700; }
+  .rel-low  { font-size: 10px; color: #fca5a5; background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.38); padding: 1px 6px; border-radius: 4px; margin-left: 3px; font-weight: 700; }
+  .country-pill { font-size: 10px; color: #93c5fd; background: rgba(59,130,246,0.14); border: 1px solid rgba(59,130,246,0.35); padding: 1px 5px; border-radius: 4px; margin-left: 3px; }
+
+  .live-bar {
+    padding: 8px 14px; background: rgba(16,185,129,0.08); border-bottom: 1px solid var(--border);
+    font-size: 11px; color: #a7f3d0; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+
+  .box-panel {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 11px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .box-panel h4 { font-size: 12.5px; color: #93c5fd; }
+  .source-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 11px;
+  }
+  .source-item-info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .btn-xs { padding: 4px 9px; min-height: 28px; font-size: 11px; border-radius: 6px; }
+  .btn-danger { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+  .form-group { display: flex; flex-direction: column; gap: 7px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  input, select, textarea {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 9px; border-radius: 6px; font-size: 12px; width: 100%;
+  }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 800;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    max-width: 680px; width: 100%; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 16px; }
+  .modal p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .share-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  textarea.mono-box {
+    height: 160px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  }
+
+  .ci-banner {
+    background: rgba(236,72,153,0.12); border: 1px solid rgba(236,72,153,0.38);
+    border-radius: 8px; padding: 9px 11px; font-size: 11.5px; color: #fbcfe8;
+  }
+
+  .leaflet-container { background: #101827; }
+  .leaflet-tile-pane { filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%); }
+
+  .src-status-pill { font-size: 10px; padding: 1px 6px; border-radius: 4px; margin-left: 4px; font-weight: 700; }
+  .src-ok { color: #34d399; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35); }
+  .src-empty { color: #fcd34d; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35); }
+  .src-err { color: #fca5a5; background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); }
+  .rev-pill { font-size: 10px; padding: 1px 6px; border-radius: 4px; margin-left: 3px; font-weight: 700; cursor: pointer; }
+  .rev-new { color: #93c5fd; background: rgba(59,130,246,0.14); border: 1px solid rgba(59,130,246,0.35); }
+  .rev-checked { color: #34d399; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35); }
+  .rev-escalate { color: #fca5a5; background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.45); }
+  .hotspot-pill { font-size: 10px; color: #f9a8d4; background: rgba(236,72,153,0.14); border: 1px solid rgba(236,72,153,0.35); padding: 1px 6px; border-radius: 4px; margin-left: 3px; font-weight: 700; }
+  .bundle-box { margin-top: 6px; padding: 6px 8px; background: rgba(15,23,42,0.85); border: 1px solid #334155; border-radius: 6px; font-size: 11px; color: #cbd5e1; }
+  .hotspot-strip { padding: 7px 14px; border-bottom: 1px solid var(--border); background: rgba(15,23,42,0.75); font-size: 11px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
+  .hotspot-chip { background: var(--bg); border: 1px solid var(--border); color: #e2e8f0; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; cursor: pointer; }
+  .hotspot-chip:hover { border-color: #60a5fa; }
+
+  /* MOBIELE & TABLET OPTIMALISATIE (GEEN HORIZONTALE OVERFLOW, STRAKKE INDELING) */
+  @media (max-width: 960px) {
+    body { height: auto; min-height: 100vh; overflow-y: auto; }
+    header { padding: 10px 12px; gap: 8px; }
+    .title-group h1 { font-size: 14px; }
+    .title-group p { display: none; }
+    .controls { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .clock-box { grid-column: 1 / -1; text-align: center; }
+    .controls button { width: 100%; padding: 6px 8px; font-size: 11.5px; }
+
+    .region-bar { flex-direction: column; align-items: stretch; padding: 8px 12px; gap: 8px; }
+    .region-pills { width: 100%; }
+    .region-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .region-actions button { width: 100%; }
+
+    .main { flex-direction: column; overflow: visible; flex: none; width: 100%; }
+    .map-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+      padding: 10px 12px;
+      gap: 8px;
+      min-height: 0;
+    }
+    #map-canvas { order: 1; height: 270px; min-height: 270px; width: 100%; border: 1px solid var(--border); border-radius: 10px; }
+    .map-mode-banner { position: static; order: 2; width: 100%; justify-content: space-between; }
+    .detail-card { position: static; order: 3; max-width: 100%; width: 100%; box-shadow: none; }
+    .map-layers-box { position: static; order: 4; width: 100%; }
+    .route-alert-box { position: static; order: 5; max-width: 100%; width: 100%; }
+    .legend { position: static; order: 6; width: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
+
+    aside {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      height: auto;
+      border-left: none;
+      border-top: 1px solid var(--border);
+    }
+    .tab-content { overflow-y: visible; padding: 12px; }
+    .form-row, .share-grid { grid-template-columns: 1fr; }
+  }
+
+  .card-quick-actions { display: inline-flex; gap: 6px; align-items: center; }
+  .mobile-tools-toggle { display: none; }
+  @media (max-width: 960px) {
+    .mobile-tools-toggle { display: inline-flex; width: 100%; order: 3; justify-content: space-between; }
+    .detail-card { order: 2; }
+    .map-mode-banner { order: 4; }
+    .map-layers-box { order: 5; }
+    .route-alert-box { order: 6; }
+    .legend { order: 7; }
+    .mobile-collapsed { display: none !important; }
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="pulse-dot"></div>
+    <div class="title-group">
+      <h1>OSINT Veiligheidsdashboard — Internationaal & Nationaal Beeld</h1>
+      <p>Versie 3.0 • Midden-Oosten • Oekraïne-oorlog • Nederland | Route-analyse • Escalatie-alerts • SITREP</p>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="clock-box" id="region-clock-box">Beiroet: <span id="local-clock-val">--:--:--</span></div>
+    <button id="btn-sound" onclick="toggleSoundAlerts()" title="Geluidswaarschuwing bij nieuwe dreiging of incident">🔔 Geluid: UIT</button>
+    <button id="btn-team-sync" onclick="openTeamModal()">👥 Team Sync: Lokaal</button>
+    <button class="sitrep-btn" onclick="openSitrepModal()">📋 1-Klik Sitrep</button>
+    <button class="excel-btn" onclick="downloadExcel()">📊 Excel (.xlsx)</button>
+    <button class="primary" onclick="openShareModal()">🔗 Deel</button>
+  </div>
+</header>
+
+<!-- LANDEN / REGIO-DASHBOARD BALK -->
+<div class="region-bar">
+  <div class="region-pills" id="region-pills">
+    <div class="region-select-wrap">
+      <select id="region-select" onchange="setRegion(this.value)" aria-label="Kies regio of land">
+        <option value="all">🌐 Regio: Alles</option>
+        <optgroup label="🏜️ Midden-Oosten (MENA)">
+          <option value="mena_all">🌍 Midden-Oosten (Totaal)</option>
+          <option value="lebanon">🇱🇧 Libanon</option>
+          <option value="iraq">🇮🇶 Irak</option>
+          <option value="syria">🇸🇾 Syrië</option>
+          <option value="iran">🇮🇷 Iran</option>
+          <option value="mena_other">🧭 Overig MENA</option>
+        </optgroup>
+        <optgroup label="🇺🇦 Oost-Europa">
+          <option value="ukraine">🇺🇦 Oekraïne-oorlog</option>
+        </optgroup>
+        <optgroup label="🇳🇱 Nederland">
+          <option value="netherlands">🇳🇱 Nederland</option>
+        </optgroup>
+      </select>
+    </div>
+    <button class="region-btn active" data-region="all" onclick="setRegion('all', this)">🌐 Alles <span class="region-count" id="rc-all">0</span></button>
+    <button class="region-btn" data-region="mena_all" onclick="setRegion('mena_all', this)">🌍 MENA <span class="region-count" id="rc-mena_all">0</span></button>
+    <button class="region-btn" data-region="ukraine" onclick="setRegion('ukraine', this)">🇺🇦 Oekraïne <span class="region-count" id="rc-ukraine">0</span></button>
+    <button class="region-btn" data-region="netherlands" onclick="setRegion('netherlands', this)">🇳🇱 Nederland <span class="region-count" id="rc-netherlands">0</span></button>
+    <button class="region-btn" data-region="lebanon" onclick="setRegion('lebanon', this)">🇱🇧 Libanon <span class="region-count" id="rc-lebanon">0</span></button>
+    <button class="region-btn" data-region="iraq" onclick="setRegion('iraq', this)">🇮🇶 Irak <span class="region-count" id="rc-iraq">0</span></button>
+    <button class="region-btn" data-region="syria" onclick="setRegion('syria', this)">🇸🇾 Syrië <span class="region-count" id="rc-syria">0</span></button>
+    <button class="region-btn" data-region="iran" onclick="setRegion('iran', this)">🇮🇷 Iran <span class="region-count" id="rc-iran">0</span></button>
+  </div>
+  <div class="region-actions">
+    <button type="button" class="btn-xs" id="btn-quick-escalate" onclick="quickFilterEscalation()" title="Toon direct alle Escalatie- of dreigingsmeldingen">🚨 Escalaties</button>
+    <button type="button" class="btn-xs" id="btn-high-rel" onclick="toggleHighReliabilityOnly()" title="Toon alleen meldingen met hoge betrouwbaarheid">🟢 Alleen Hoog</button>
+    <button id="btn-live" class="active-toggle" onclick="toggleAutoRefresh()">Auto: AAN (60s)</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="map-wrap">
+    <div class="detail-card" id="detail-card">
+      <div class="detail-header">
+        <div>
+          <span class="badge incident" id="d-badge">Incident</span>
+          <span class="country-pill" id="d-country">Libanon</span>
+        </div>
+        <a id="d-gmaps-link" href="https://www.google.com/maps/@33.8966,35.5037,15z/data=!5m1!1e1" target="_blank" rel="noopener" style="font-size:11px; color:#60a5fa; text-decoration:none; font-weight:600;">↗ Verkeer ter plaatse</a>
+      </div>
+      <h3 id="d-title">Laden...</h3>
+      <div class="meta" id="d-meta"></div>
+      <p id="d-desc"></p>
+      <div style="margin-top:8px; font-size:11px; color:#9ca3af;" id="d-source"></div>
+    </div>
+
+    <div class="map-mode-banner">
+      <span class="status-pill" id="map-status-pill">● Actief: Midden-Oosten (NL)</span>
+      <span style="color:var(--muted);" id="threat-level-badge">Dreigingsniveau: VERHOOGD</span>
+    </div>
+
+    <div class="map-layers-box">
+      <strong style="color:#93c5fd; font-size:11px;">🛰️ Kaartlagen (Aan / Uit)</strong>
+      <label class="layer-toggle-row">
+        <span>🌦️ Actueel Weer & Radar</span>
+        <input type="checkbox" id="toggle-weather" onchange="toggleWeatherLayer(this.checked)" />
+      </label>
+      <div id="weather-info-box" class="layer-sub-box" style="display:none;">Laden weerdata...</div>
+      <div id="forecast-controls-box" class="layer-sub-box" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <strong style="color:#93c5fd;">📅 7-daagse voorspelling</strong>
+          <button type="button" class="btn-xs" id="btn-toggle-forecast" onclick="toggleWeeklyForecast()">Toon weekverwachting</button>
+        </div>
+        <div id="weekly-forecast-box" style="display:none; margin-top:5px; max-height:175px; overflow-y:auto;"></div>
+      </div>
+
+      <label class="layer-toggle-row">
+        <span>⛰️ Terrein & Hoogtelijnen</span>
+        <input type="checkbox" id="toggle-terrain" onchange="toggleTerrainLayer(this.checked)" />
+      </label>
+
+      <label class="layer-toggle-row">
+        <span>📡 Netwerk (GPS / GSM / Sat)</span>
+        <input type="checkbox" id="toggle-network" onchange="toggleNetworkLayer(this.checked)" />
+      </label>
+      <div id="network-info-box" class="layer-sub-box" style="display:none;">
+        <div>🛰️ <strong>GPS/GNSS:</strong> <span id="net-gps-status">Normaal (let op jamming nabij grenszones)</span></div>
+        <div>📶 <strong>GSM / 4G-5G:</strong> <span id="net-gsm-status">Stedelijk goed, buitengebied beperkt</span></div>
+        <div>📡 <strong>Satelliet (Iridium/Thuraya):</strong> <span id="net-sat-status">Vrij zicht vereist</span></div>
+      </div>
+    </div>
+
+    <div id="map-canvas"></div>
+    <button type="button" class="btn-xs mobile-tools-toggle" id="btn-mobile-tools" onclick="toggleMobileMapTools()">▾ Kaartlagen, Route & Legenda</button>
+
+    <!-- ROUTE & VEILIGHEIDS-CHECK -->
+    <div class="route-alert-box" style="max-width:390px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <strong style="color:#93c5fd;">🛣️ Route- & Straalcheck</strong>
+        <select id="route-radius-select" onchange="evaluateRouteSafety()" style="padding:3px 6px; font-size:11px; width:auto;" title="Waarschuwingsstraal rond route of punt">
+          <option value="2">2 km</option>
+          <option value="5" selected>5 km</option>
+          <option value="10">10 km</option>
+          <option value="25">25 km</option>
+        </select>
+      </div>
+      <select id="route-select" onchange="evaluateRouteSafety()" style="padding:4px 6px; font-size:11px; width:100%;">
+        <option value="none">Geen route geselecteerd</option>
+        <optgroup label="🇱🇧🇮🇶🇸🇾🇮🇷 Midden-Oosten">
+          <option value="bey_center">🇱🇧 Luchthaven Beiroet (BEY) → Centrum → Baabda</option>
+          <option value="bgd_green">🇮🇶 Luchthaven Bagdad (BGW) → Green Zone</option>
+          <option value="erbil_route">🇮🇶 Erbil Luchthaven → Centrum / Ankawa</option>
+          <option value="dam_airport">🇸🇾 Luchthaven Damascus → Centrum</option>
+          <option value="thr_center">🇮🇷 Teheran Imam Khomeini → Centrum</option>
+        </optgroup>
+        <optgroup label="🇺🇦 Oekraïne">
+          <option value="kyiv_lviv">🇺🇦 Kiev Centrum → Zjytomyr → Lviv (West-corridor)</option>
+          <option value="kyiv_kharkiv">🇺🇦 Kiev → Poltava → Charkov (Oost-corridor)</option>
+          <option value="odesa_port">🇺🇦 Odessa Haven → Mykolajiv</option>
+        </optgroup>
+        <optgroup label="🇳🇱 Nederland">
+          <option value="nl_randstad">🇳🇱 Schiphol → Den Haag (Binnenhof / Ambassades)</option>
+          <option value="nl_rotterdam">🇳🇱 Haven van Rotterdam → Utrecht (A15/A12)</option>
+          <option value="nl_eindhoven">🇳🇱 Eindhoven Airport → Vliegbasis Volkel / Gilze-Rijen</option>
+        </optgroup>
+        <option value="custom_pin">📌 Gekozen kaartpunt (vrije straalcheck)</option>
+      </select>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:10.5px; color:var(--muted);">
+        <span id="custom-pin-label">Punt: klik op "Prik punt" en klik op de kaart</span>
+        <button type="button" class="btn-xs" id="btn-pick-pin" onclick="armCustomPinMode()">📌 Prik punt</button>
+      </div>
+      <div id="route-status-text" style="color:var(--muted);">Kies een route of prik een vast referentiepunt voor afstandsanalyse.</div>
+      <div id="route-hits-list" style="display:none; max-height:95px; overflow-y:auto; font-size:10.5px; border-top:1px solid #334155; padding-top:4px; line-height:1.45;"></div>
+    </div>
+
+    <div class="legend">
+      <div class="leg-item"><span class="dot" style="background:var(--green)"></span> <span id="leg-news">Actueel nieuws</span></div>
+      <div class="leg-item"><span class="dot" style="background:var(--red)"></span> <span id="leg-incident">Incident</span></div>
+      <div class="leg-item"><span class="dot" style="background:var(--purple)"></span> <span id="leg-threat">Bedreiging</span></div>
+      <div class="leg-item"><span class="dot" style="background:var(--orange)"></span> <span id="leg-protest">Protest / Wegblokkade</span></div>
+      <div class="leg-item"><span class="dot" style="background:var(--blue)"></span> <span id="leg-security">Leger / Veiligheid</span></div>
+      <div class="leg-item"><span class="dot" style="background:#ec4899"></span> <span id="leg-ci">Contra-inlichtingen (CI)</span></div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="live-bar">
+      <span id="feed-status-bar">⏳ Bronnen ophalen, bundelen & vertalen...</span>
+      <button style="padding:5px 10px; min-height:28px; font-size:11px;" onclick="runLiveRefresh()">Nu verversen</button>
+    </div>
+    <div id="escalation-alert-strip" style="display:none; padding:7px 12px; background:rgba(239,68,68,0.16); border-bottom:1px solid rgba(239,68,68,0.45); font-size:11.5px; color:#fecaca; justify-content:space-between; align-items:center; gap:8px;">
+      <span id="escalation-alert-text">🚨 Escalatie-melding actief</span>
+      <button type="button" class="btn-xs btn-danger" onclick="quickFilterEscalation()">Bekijk</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" id="tab-btn-feed" onclick="switchTab('feed', this)">Meldingen (0)</div>
+      <div class="tab" id="tab-btn-ci" onclick="switchTab('ci', this)" style="color:#f9a8d4;">🕵️ Contra-Inl. (0)</div>
+      <div class="tab" id="tab-btn-sources" onclick="switchTab('sources', this)">Bronnen</div>
+      <div class="tab" id="tab-btn-add" onclick="switchTab('add', this)">+ Melding</div>
+    </div>
+
+    <div class="search-bar" id="search-bar">
+      <input type="text" id="search-input" placeholder="🔍 Zoek op stad, land, bron, bedreiging of route..." oninput="renderLists()" />
+    </div>
+
+    <div class="filter-bar" id="filter-bar">
+      <span class="chip active" id="chip-all" onclick="setFilter('all', this)">Alles</span>
+      <span class="chip" id="chip-news" onclick="setFilter('news', this)">Nieuws</span>
+      <span class="chip" id="chip-incident" onclick="setFilter('incident', this)">Incidenten</span>
+      <span class="chip" id="chip-threat" onclick="setFilter('threat', this)">Bedreigingen</span>
+      <span class="chip" id="chip-protest" onclick="setFilter('protest', this)">Protesten</span>
+      <span class="chip" id="chip-security" onclick="setFilter('security', this)">Leger</span>
+      <span class="chip" id="chip-ci" onclick="setFilter('ci', this)">🕵️ Contra-Inl.</span>
+      <select id="rel-filter" onchange="renderLists()" style="width:auto; padding:2px 7px; font-size:11px; border-radius:99px;">
+        <option value="all">Betrouwbaarheid: Alle</option>
+        <option value="high">🟢 Hoog</option>
+        <option value="medium">🟡 Gemiddeld</option>
+        <option value="low">🔴 Laag / Ongeverifieerd</option>
+      </select>
+      <select id="date-filter" onchange="renderLists()" style="width:auto; padding:2px 7px; font-size:11px; border-radius:99px;" title="Filter op dag of datum">
+        <option value="all">📅 Datum: Alle dagen</option>
+      </select>
+      <select id="window-filter" onchange="renderLists()" style="width:auto; padding:2px 7px; font-size:11px; border-radius:99px;" title="Tijdvenster">
+        <option value="all">⏱️ Tijd: Alles</option>
+        <option value="24h">⏱️ Laatste 24 uur</option>
+        <option value="48h">⏱️ Laatste 48 uur</option>
+        <option value="7d">⏱️ Laatste 7 dagen</option>
+      </select>
+      <select id="review-filter" onchange="renderLists()" style="width:auto; padding:2px 7px; font-size:11px; border-radius:99px;" title="Beoordelingsstatus">
+        <option value="all">✓ Status: Alle</option>
+        <option value="new">🔵 Nieuw</option>
+        <option value="checked">🟢 Gecontroleerd</option>
+        <option value="escalate">🔴 Escalatie</option>
+      </select>
+      <button type="button" class="btn-xs" onclick="resetAllFilters()" title="Alle filters wissen">↺ Reset</button>
+    </div>
+    <div class="hotspot-strip" id="hotspot-strip">
+      <span style="color:var(--muted); font-weight:600;">🔥 Hotspots:</span>
+      <span id="hotspot-chips" style="display:flex; gap:5px; flex-wrap:wrap;"></span>
+    </div>
+
+    <!-- TAB 1: GEBUNDELDE MELDINGEN -->
+    <div class="tab-content active" id="tab-feed"></div>
+
+    <!-- TAB CI: APART GEDEELTE CONTRA-INLICHTINGEN -->
+    <div class="tab-content" id="tab-ci">
+      <div class="ci-banner">
+        <strong>🕵️ Contra-Inlichtingen & OPSEC Monitor</strong><br/>
+        Apart overzicht voor spionage, GPS-jamming/spoofing, cyber/aftaprisico's, infiltratie, verdachte observatie en desinformatie.
+        <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-xs" style="background:rgba(236,72,153,0.25); border-color:#ec4899; color:#fff;" onclick="prefillCiReport()">+ Nieuwe CI-melding invoeren</button>
+          <button class="btn-xs" style="background:rgba(124,58,237,0.25); border-color:#8b5cf6; color:#fff;" onclick="openCiBriefingModal()">📋 CI-briefing (.txt / kopiëren)</button>
+          <button class="btn-xs" style="background:rgba(5,150,105,0.25); border-color:#10b981; color:#fff;" onclick="downloadCiExcel()">📊 CI Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div id="ci-feed-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+
+    <!-- TAB 2: BRONNEN & TELEGRAM / X KOPPELING -->
+    <div class="tab-content" id="tab-sources">
+      <div class="box-panel">
+        <h4>🩺 Brongezondheid & Snelle Herstelacties</h4>
+        <div id="source-health-summary" style="font-size:11px; color:var(--muted);">Status van feeds wordt geladen...</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-xs" onclick="pauseFailingSources()">⏸ Pauzeer falende bronnen</button>
+          <button type="button" class="btn-xs" onclick="enableAllSources()">▶ Heractiveer alle bronnen</button>
+          <button type="button" class="btn-xs" onclick="addPresetSourcePack('ukraine')">+ Preset Oekraïne</button>
+          <button type="button" class="btn-xs" onclick="addPresetSourcePack('netherlands')">+ Preset Nederland</button>
+        </div>
+      </div>
+
+      <div class="box-panel">
+        <h4>➕ Nieuwe bron, Telegram-kanaal of regio-zoekwoord</h4>
+        <p style="font-size:11px; color:var(--muted);">Gebruik bij voorkeur <strong>Zoekwoord / Stad</strong> of een geldige RSS/XML-feed voor stabiele uitlezing.</p>
+        <div class="form-group">
+          <div class="form-row">
+            <input type="text" id="src-name" placeholder="Naam bron (bijv. Kyiv Independent / NOS / NNA)" />
+            <select id="src-region">
+              <option value="all">🌐 Alle regio's (Auto-detectie)</option>
+              <option value="mena_all">🌍 Heel Midden-Oosten</option>
+              <option value="lebanon">🇱🇧 Libanon</option>
+              <option value="iraq">🇮🇶 Irak</option>
+              <option value="syria">🇸🇾 Syrië</option>
+              <option value="iran">🇮🇷 Iran</option>
+              <option value="mena_other">🧭 Overig MENA</option>
+              <option value="ukraine">🇺🇦 Oekraïne-oorlog</option>
+              <option value="netherlands">🇳🇱 Nederland</option>
+            </select>
+          </div>
+          <select id="src-type" onchange="toggleSourcePlaceholder()">
+            <option value="keyword">Zoekwoord / Stad (automatische Google Nieuws RSS)</option>
+            <option value="telegram">Openbaar Telegram-kanaal (gebruikersnaam zonder @)</option>
+            <option value="rss">Directe RSS / XML-feed URL</option>
+          </select>
+          <div class="form-row">
+            <input type="text" id="src-value" placeholder="Bijv. Kyiv OR Kharkiv OR Odesa" />
+            <select id="src-reliability">
+              <option value="high">🟢 Hoog betrouwbaar</option>
+              <option value="medium" selected>🟡 Gemiddeld betrouwbaar</option>
+              <option value="low">🔴 Laag / Ongeverifieerd</option>
+            </select>
+          </div>
+          <button class="primary" onclick="addMonitorSource()">Bron toevoegen & direct uitlezen</button>
+        </div>
+      </div>
+
+      <div class="box-panel">
+        <h4>📡 Actieve bronnen & kanalen</h4>
+        <div id="sources-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <div class="box-panel">
+        <h4>💾 Team-backup (JSON Export / Import)</h4>
+        <p style="font-size:11px; color:var(--muted);">Exporteer of importeer extra bronnen, betrouwbaarheden en eigen meldingen als back-upbestand.</p>
+        <div class="form-row">
+          <button type="button" onclick="exportTeamJson()">⬇ Exporteer JSON</button>
+          <button type="button" onclick="document.getElementById('import-json-file').click()">⬆ Importeer JSON</button>
+        </div>
+        <input type="file" id="import-json-file" accept=".json,application/json" style="display:none;" onchange="importTeamJson(event)" />
+      </div>
+    </div>
+
+    <!-- TAB 3: HANDMATIGE MELDING -->
+    <div class="tab-content" id="tab-add">
+      <div class="box-panel">
+        <h4>📝 Eigen waarneming, X-bericht of Telegram-melding toevoegen</h4>
+        <p style="font-size:11px; color:var(--muted);">Wordt direct op de kaart gezet, gecontroleerd tegen je actieve route en gesynchroniseerd met je team (indien Team Sync aan staat).</p>
+        <div class="form-group">
+          <div class="form-row">
+            <select id="in-cat">
+              <option value="news">🟢 Actueel nieuws</option>
+              <option value="incident">🔴 Incident</option>
+              <option value="threat">🟣 Bedreiging</option>
+              <option value="protest">🟠 Protest / Wegblokkade</option>
+              <option value="security">🔵 Leger / Veiligheid</option>
+              <option value="ci">🕵️ Contra-inlichtingen (CI / OPSEC)</option>
+            </select>
+            <select id="in-loc">
+              <optgroup label="🇱🇧 Libanon">
+                <option value="lebanon|33.8966,35.5037|Grand Serail / Centrum Beiroet">Beiroet — Grand Serail</option>
+                <option value="lebanon|33.8895,35.5035|Salim Salam-laan / Ring Beiroet">Beiroet — Salim Salam / Ring</option>
+                <option value="lebanon|33.8547,35.4883|Luchthavenweg Beiroet (BEY)">Beiroet — Luchthavenweg (BEY)</option>
+                <option value="lebanon|33.8588,35.5122|Dahieh (Zuid-Beiroet)">Beiroet — Dahieh</option>
+                <option value="lebanon|34.4346,35.8362|Tripoli / Noord-Libanon">Libanon — Tripoli</option>
+                <option value="lebanon|33.8167,35.8500|Bekaa / Baalbek">Libanon — Bekaa / Baalbek</option>
+                <option value="lebanon|33.5614,35.3758|Zuid-Libanon (Tyrus / Sidon)">Libanon — Zuid (Tyrus/Sidon)</option>
+              </optgroup>
+              <optgroup label="🇮🇶 Irak">
+                <option value="iraq|33.3022,44.3853|Bagdad — Green Zone / Centrum">Irak — Bagdad Green Zone</option>
+                <option value="iraq|33.2625,44.2346|Luchthaven Bagdad (BGW)">Irak — Luchthaven Bagdad</option>
+                <option value="iraq|36.1911,44.0092|Erbil / Koerdische Regio">Irak — Erbil</option>
+                <option value="iraq|30.5085,47.7804|Basra">Irak — Basra</option>
+                <option value="iraq|36.3489,43.1577|Mosoel / Nineveh">Irak — Mosoel</option>
+              </optgroup>
+              <optgroup label="🇸🇾 Syrië">
+                <option value="syria|33.5138,36.2765|Damascus — Centrum">Syrië — Damascus</option>
+                <option value="syria|36.2021,37.1343|Aleppo">Syrië — Aleppo</option>
+                <option value="syria|34.7324,36.7137|Homs">Syrië — Homs</option>
+                <option value="syria|35.3359,40.1408|Deir ez-Zor">Syrië — Deir ez-Zor</option>
+                <option value="syria|35.9306,36.6339|Idlib">Syrië — Idlib</option>
+              </optgroup>
+              <optgroup label="🇮🇷 Iran">
+                <option value="iran|35.6892,51.3890|Teheran — Centrum">Iran — Teheran</option>
+                <option value="iran|32.6546,51.6680|Isfahan">Iran — Isfahan</option>
+                <option value="iran|27.1832,56.2666|Bandar Abbas / Straat van Hormuz">Iran — Bandar Abbas / Hormuz</option>
+                <option value="iran|36.2605,59.6168|Mashhad">Iran — Mashhad</option>
+              </optgroup>
+              <optgroup label="🧭 Overig Midden-Oosten">
+                <option value="mena_other|31.9454,35.9284|Amman (Jordanië)">Jordanië — Amman</option>
+                <option value="mena_other|31.7683,35.2137|Jeruzalem / Westelijke Jordaanoever">Jeruzalem / Westbank</option>
+                <option value="mena_other|15.3694,44.1910|Sanaa / Rode Zee (Jemen)">Jemen — Sanaa / Rode Zee</option>
+              </optgroup>
+              <optgroup label="🇺🇦 Oekraïne-oorlog">
+                <option value="ukraine|50.4501,30.5234|Kiev — Centrum / Regeringswijk">Oekraïne — Kiev</option>
+                <option value="ukraine|49.9935,36.2304|Charkov (Noordoost-front)">Oekraïne — Charkov</option>
+                <option value="ukraine|46.4825,30.7233|Odessa / Zwarte Zee">Oekraïne — Odessa</option>
+                <option value="ukraine|48.4647,35.0462|Dnipro / Zaporizja">Oekraïne — Dnipro / Zaporizja</option>
+                <option value="ukraine|48.5889,37.9999|Donetsk / Pokrovsk / Kramatorsk">Oekraïne — Donbas / Frontlinie</option>
+                <option value="ukraine|49.8397,24.0297|Lviv (West-Oekraïne)">Oekraïne — Lviv</option>
+              </optgroup>
+              <optgroup label="🇳🇱 Nederland">
+                <option value="netherlands|52.0799,4.3113|Den Haag — Binnenhof / Ambassades">Nederland — Den Haag</option>
+                <option value="netherlands|52.3105,4.7683|Schiphol / Amsterdam">Nederland — Schiphol / Amsterdam</option>
+                <option value="netherlands|51.9496,4.1453|Haven van Rotterdam / Maasvlakte">Nederland — Haven van Rotterdam</option>
+                <option value="netherlands|52.0907,5.1214|Utrecht — Knooppunt / Spoor">Nederland — Utrecht</option>
+                <option value="netherlands|51.4416,5.4697|Eindhoven / Defensie-regio Brabant">Nederland — Eindhoven / Brabant</option>
+                <option value="netherlands|53.2194,6.5665|Groningen / Eemshaven">Nederland — Groningen / Eemshaven</option>
+              </optgroup>
+            </select>
+          </div>
+          <input type="text" id="in-title" placeholder="Korte titel van de melding" />
+          <textarea id="in-desc" rows="2" placeholder="Omschrijving / details..."></textarea>
+          <div class="form-row">
+            <input type="text" id="in-source" placeholder="Bron (bijv. X @account / Telegram)" />
+            <select id="in-reliability">
+              <option value="high">🟢 Hoog betrouwbaar</option>
+              <option value="medium" selected>🟡 Gemiddeld betrouwbaar</option>
+              <option value="low">🔴 Laag / Ongeverifieerd</option>
+            </select>
+          </div>
+          <input type="url" id="in-url" placeholder="Bronlink (optioneel)" />
+          <button class="primary" onclick="addManualItem()">Toevoegen aan kaart & teamfeed</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- MODAL 4: APARTE CONTRA-INLICHTINGEN (CI / OPSEC) BRIEFING -->
+<div class="modal-backdrop" id="ci-modal" onclick="if(event.target===this) closeModal('ci-modal')">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h2>🕵️ Contra-Inlichtingen & OPSEC Briefing</h2>
+      <select id="ci-format-select" onchange="openCiBriefingModal()" style="width:auto; padding:4px 8px; font-size:11.5px;">
+        <option value="detailed">📄 Uitgebreid rapport (inclusief details & links)</option>
+        <option value="compact">⚡ Compact veldbericht (WhatsApp / kort)</option>
+      </select>
+    </div>
+    <p>Apart overzicht van uitsluitend <strong>Contra-inlichtingen (CI)</strong>-meldingen voor de actieve regio (<strong id="ci-region-name">Alle regio's</strong>) — zonder live gebruikerslocaties.</p>
+    <textarea id="ci-briefing-box" class="mono-box" style="height:250px;" readonly onclick="this.select()"></textarea>
+    <label class="layer-toggle-row" style="font-size:11px; color:#fcd34d; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); padding:6px 8px; border-radius:6px;">
+      <span>🛡️ OPSEC-check: ik heb gecontroleerd dat deze CI-briefing geen gevoelige interne notities of interne bronnamen bevat.</span>
+      <input type="checkbox" id="opsec-ci-check" />
+    </label>
+    <div class="share-grid">
+      <button class="primary" onclick="if(requireOpsecCheck('opsec-ci-check')) copyTextFromId('ci-briefing-box', 'CI-briefing gekopieerd!')">📋 Kopieer CI-briefing</button>
+      <button onclick="if(requireOpsecCheck('opsec-ci-check')) downloadCiText()">⬇ Download CI-briefing (.txt)</button>
+    </div>
+    <div style="display:flex; justify-content:flex-end;">
+      <button onclick="closeModal('ci-modal')">Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 1: 1-KLIK SITREP (DAGBRIEFING) -->
+<div class="modal-backdrop" id="sitrep-modal" onclick="if(event.target===this) closeModal('sitrep-modal')">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h2>📋 1-Klik Situatierapport (SITREP)</h2>
+      <select id="sitrep-format-select" onchange="openSitrepModal()" style="width:auto; padding:4px 8px; font-size:11.5px;">
+        <option value="detailed">📄 Uitgebreide dagrapportage</option>
+        <option value="compact">⚡ Compacte veldbriefing (WhatsApp)</option>
+      </select>
+    </div>
+    <p>Automatisch opgebouwd briefing-overzicht voor de geselecteerde regio (<strong id="sitrep-region-name">Alle regio's</strong>), gegroepeerd op urgentie en inclusief bronvermelding.</p>
+    <textarea id="sitrep-box" class="mono-box" style="height:260px;" readonly onclick="this.select()"></textarea>
+    <label class="layer-toggle-row" style="font-size:11px; color:#fcd34d; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); padding:6px 8px; border-radius:6px;">
+      <span>🛡️ OPSEC-check: ik heb gecontroleerd dat deze SITREP geen gevoelige interne notities of interne bronnamen bevat.</span>
+      <input type="checkbox" id="opsec-sitrep-check" />
+    </label>
+    <div class="share-grid">
+      <button class="primary" onclick="if(requireOpsecCheck('opsec-sitrep-check')) copyTextFromId('sitrep-box', 'SITREP gekopieerd!')">📋 Kopieer SITREP</button>
+      <button style="background:#16a34a; border-color:#22c55e; color:#fff;" onclick="if(requireOpsecCheck('opsec-sitrep-check')) sendSitrepWhatsApp()">💬 Stuur SITREP via WhatsApp</button>
+    </div>
+    <div style="display:flex; justify-content:flex-end;">
+      <button onclick="closeModal('sitrep-modal')">Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: TEAM SYNC (GEDEELDE LIVE DATABASE) -->
+<div class="modal-backdrop" id="team-modal" onclick="if(event.target===this) closeModal('team-modal')">
+  <div class="modal">
+    <h2>👥 Gedeelde Team-ruimte (Live Synchronisatie)</h2>
+    <p>Wil je dat collega's direct elkaars handmatige meldingen en extra bronnen zien zonder steeds nieuwe links te sturen? Maak één keer een gratis <strong>JSONBin / Supabase / ntfy</strong>-kanaal of gebruik een gedeelde <strong>Team Sync-sleutel</strong>.</p>
+    <div class="box-panel">
+      <h4>⚡ Directe Team-synchronisatie via gedeeld cloud-kanaal (geen account nodig)</h4>
+      <p style="font-size:11px; color:var(--muted);">Kies een unieke teamcode (bijv. <code>mena-team-2026-beiroet</code>). Iedereen die deze app opent met dezelfde teamcode (of via de deellink) synchroniseert automatisch elke 20 seconden elkaars handmatige meldingen en bronnen.</p>
+      <div class="form-row">
+        <input type="text" id="team-room-input" placeholder="Bijv. mena-ops-team-2026" />
+        <button class="primary" onclick="activateTeamRoom()">Koppel Team-ruimte</button>
+      </div>
+      <div id="team-sync-status" style="font-size:11px; color:#67e8f9;">Status: Alleen lokale opslag actief.</div>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <button class="btn-danger" onclick="disconnectTeamRoom()">Ontkoppel Team-ruimte</button>
+      <button onclick="closeModal('team-modal')">Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: DEEL APP & OVERZICHT -->
+<div class="modal-backdrop" id="share-modal" onclick="if(event.target===this) closeModal('share-modal')">
+  <div class="modal">
+    <h2>🔗 Deel Dashboard & Live Feed</h2>
+    <p>De korte link neemt jouw geselecteerde regio, gekoppelde Team-ruimte, extra bronnen en eigen meldingen direct mee.</p>
+    <label class="layer-toggle-row" style="font-size:11px; color:#fcd34d; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); padding:6px 8px; border-radius:6px;">
+      <span>🛡️ OPSEC-check: deellink en overzicht bevatten geen live gebruikerslocaties en zijn veilig om te delen met het team.</span>
+      <input type="checkbox" id="opsec-share-check" />
+    </label>
+    <div class="share-grid">
+      <button style="background:#16a34a; border-color:#22c55e; color:#fff;" onclick="if(requireOpsecCheck('opsec-share-check')) shareViaWhatsApp()">💬 Deel via WhatsApp</button>
+      <button class="primary" onclick="if(requireOpsecCheck('opsec-share-check')) shareViaEmail()">✉️ Deel via E-mail</button>
+      <button onclick="if(requireOpsecCheck('opsec-share-check')) copyTextFromId('share-url-box', 'Korte deellink gekopieerd!')">📋 Kopieer korte link</button>
+      <button class="excel-btn" onclick="if(requireOpsecCheck('opsec-share-check')) downloadExcel()">📊 Download Excel (.xlsx)</button>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button style="flex:1;" onclick="nativeShareSheet()">📱 Systeem-deelmenu (mobiel)</button>
+      <button style="flex:1;" onclick="downloadHtmlSnapshot()">💾 Download los HTML-bestand</button>
+    </div>
+    <label style="font-size:11px; color:var(--muted);">Korte deelbare web-URL (<span id="url-length-info">0</span> tekens):</label>
+    <input type="text" id="share-url-box" readonly onclick="this.select()" style="font-family:monospace; font-size:11px;" />
+    <p id="local-file-warning" style="display:none; color:#fcd34d; font-size:11px;">⚠️ Je opent dit bestand lokaal (<code>file://</code>). Zet <code>index.html</code> eenmalig op GitHub Pages of Netlify zodat collega's de link kunnen openen.</p>
+    <div style="display:flex; justify-content:flex-end;">
+      <button onclick="closeModal('share-modal')">Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MENA_REGIONS = new Set(['lebanon', 'iraq', 'syria', 'iran', 'mena_other']);
+
+const REGION_CONFIG = {
+  all:         { label: 'Wereldwijd overzicht (Alle regio\'s)', center: [41.0, 26.0],   zoom: 3,  tz: 'Europe/Amsterdam', tzLabel: 'NL / CET' },
+  mena_all:    { label: 'Midden-Oosten (Totaal)',                center: [31.5, 42.5],   zoom: 5,  tz: 'Asia/Beirut',      tzLabel: 'Beiroet' },
+  lebanon:     { label: 'Libanon',                               center: [33.88, 35.51], zoom: 11, tz: 'Asia/Beirut',      tzLabel: 'Beiroet' },
+  iraq:        { label: 'Irak',                                  center: [33.31, 44.36], zoom: 6,  tz: 'Asia/Baghdad',     tzLabel: 'Bagdad' },
+  syria:       { label: 'Syrië',                                 center: [34.80, 38.99], zoom: 7,  tz: 'Asia/Damascus',    tzLabel: 'Damascus' },
+  iran:        { label: 'Iran',                                  center: [32.42, 53.68], zoom: 5,  tz: 'Asia/Tehran',      tzLabel: 'Teheran' },
+  mena_other:  { label: 'Overig Midden-Oosten',                  center: [29.5, 39.0],   zoom: 5,  tz: 'Asia/Riyadh',      tzLabel: 'Riyad' },
+  ukraine:     { label: 'Oekraïne-oorlog',                       center: [49.0, 31.5],   zoom: 6,  tz: 'Europe/Kyiv',      tzLabel: 'Kiev' },
+  netherlands: { label: 'Nederland',                             center: [52.15, 5.25],  zoom: 7,  tz: 'Europe/Amsterdam', tzLabel: 'Nederland' }
+};
+
+function matchesActiveRegion(itemRegion) {
+  if (activeRegion === 'all') return true;
+  if (activeRegion === 'mena_all') return MENA_REGIONS.has(itemRegion);
+  return itemRegion === activeRegion;
+}
+
+const RELIABILITY_META = {
+  high:   { label: 'Hoog betrouwbaar',       short: '🟢 Hoog',      cls: 'rel-high', rank: 3 },
+  medium: { label: 'Gemiddeld betrouwbaar',  short: '🟡 Gemiddeld', cls: 'rel-med',  rank: 2 },
+  low:    { label: 'Laag / Ongeverifieerd',  short: '🔴 Laag',      cls: 'rel-low',  rank: 1 }
+};
+
+function getItemReliability(item) {
+  if (item.reliability && RELIABILITY_META[item.reliability]) return item.reliability;
+  const srcs = (item.sources || [item.source || '']).join(' ').toLowerCase();
+  if (srcs.includes('reuters') || srcs.includes('bbc') || srcs.includes('ukmto') || srcs.includes('nna') || srcs.includes('ina') || srcs.includes('nos') || srcs.includes('kyiv independent') || srcs.includes('ukrinform')) return 'high';
+  if (srcs.includes('telegram') || srcs.includes('@') || srcs.includes('x ')) return 'low';
+  return 'medium';
+}
+
+function setSourceReliability(id, val) {
+  const s = MONITOR_SOURCES.find(x => x.id === id);
+  if (s && RELIABILITY_META[val]) {
+    s.reliability = val;
+    saveSourcesLocal();
+    pushTeamState();
+    renderSourcesList();
+  }
+}
+
+const CATEGORY_META = {
+  news:     { label: 'Actueel Nieuws',     color: '#10b981' },
+  incident: { label: 'Incident',           color: '#ef4444' },
+  threat:   { label: 'Bedreiging',         color: '#a855f7' },
+  protest:  { label: 'Protest / Blokkade', color: '#f59e0b' },
+  security: { label: 'Leger / Veiligheid', color: '#3b82f6' },
+  ci:       { label: 'Contra-inlichtingen', color: '#ec4899' }
+};
+
+const MONITORED_ROUTES = {
+  bey_center:   { name: 'Luchthaven Beiroet (BEY) → Centrum → Baabda', points: [[33.8209,35.4884],[33.8547,35.4883],[33.8750,35.4950],[33.8966,35.5037],[33.8336,35.5419]] },
+  bgd_green:    { name: 'Luchthaven Bagdad (BGW) → Green Zone', points: [[33.2625,44.2346],[33.2850,44.3100],[33.3022,44.3853]] },
+  erbil_route:  { name: 'Erbil Luchthaven → Centrum / Ankawa', points: [[36.2376,43.9632],[36.2150,43.9880],[36.1911,44.0092]] },
+  dam_airport:  { name: 'Luchthaven Damascus → Centrum', points: [[33.4115,36.5156],[33.4650,36.3950],[33.5138,36.2765]] },
+  thr_center:   { name: 'Teheran Imam Khomeini → Centrum', points: [[35.4161,51.1522],[35.5500,51.2700],[35.6892,51.3890]] },
+  kyiv_lviv:    { name: 'Kiev Centrum → Zjytomyr → Lviv (West-corridor)', points: [[50.4501,30.5234],[50.2547,28.6587],[49.8397,24.0297]] },
+  kyiv_kharkiv: { name: 'Kiev → Poltava → Charkov (Oost-corridor)', points: [[50.4501,30.5234],[49.5883,34.5514],[49.9935,36.2304]] },
+  odesa_port:   { name: 'Odessa Haven → Mykolajiv', points: [[46.4825,30.7233],[46.9750,31.9946]] },
+  nl_randstad:  { name: 'Schiphol → Den Haag (Binnenhof / Ambassades)', points: [[52.3105,4.7683],[52.1601,4.4970],[52.0799,4.3113]] },
+  nl_rotterdam: { name: 'Haven van Rotterdam → Utrecht (A15/A12)', points: [[51.9496,4.1453],[51.9244,4.4777],[52.0907,5.1214]] },
+  nl_eindhoven: { name: 'Eindhoven Airport → Vliegbasis Volkel / Gilze-Rijen', points: [[51.4501,5.3745],[51.6564,5.7086],[51.5674,4.9318]] }
+};
+
+const DEFAULT_SOURCES = [
+  // 🇳🇱 Nederland — Vitale Infrastructuur, Cyber, Veiligheid & Mobiliteit
+  { id: 's_nl_nos_bin',   region: 'netherlands', reliability: 'high',   name: 'NOS Nieuws Binnenland (NL)', url: 'https://feeds.nos.nl/nosnieuwsbinnenland', active: true },
+  { id: 's_nl_ncsc',      region: 'netherlands', reliability: 'high',   name: 'NCSC Nederland — Beveiligingsadviezen (NL)', url: 'https://advisories.ncsc.nl/rss/advisories', active: true },
+  { id: 's_nl_gn_infra',  region: 'netherlands', reliability: 'high',   name: 'Google Nieuws: Vitale Infra, Havens & Schiphol NL', url: 'https://news.google.com/rss/search?q=(Haven+Rotterdam+OR+Schiphol+OR+Eemshaven+OR+TenneT+OR+stroomstoring+OR+spoor+verstoring)+Nederland+when:2d&hl=nl&gl=NL&ceid=NL:nl', active: true },
+  { id: 's_nl_gn_cyber',  region: 'netherlands', reliability: 'high',   name: 'Google Nieuws: Cyber, NCSC, NCTV & Defensie NL', url: 'https://news.google.com/rss/search?q=(NCSC+OR+NCTV+OR+AIVD+OR+MIVD+OR+Defensie+OR+cyberaanval+OR+DDoS)+Nederland+when:2d&hl=nl&gl=NL&ceid=NL:nl', active: true },
+  { id: 's_nl_gn_orde',   region: 'netherlands', reliability: 'medium', name: 'Google Nieuws: Openbare Orde, Demonstraties & A12/Den Haag', url: 'https://news.google.com/rss/search?q=(demonstratie+OR+blokkade+OR+noodbevel+OR+ME+inzet+OR+Den+Haag+Binnenhof)+Nederland+when:2d&hl=nl&gl=NL&ceid=NL:nl', active: true },
+
+  // 🇺🇦 Oekraïne — Nieuws, Frontlinie & Social Media / OSINT
+  { id: 's_ua_kyiv_ind',region: 'ukraine',     reliability: 'high',   name: 'The Kyiv Independent (EN)', url: 'https://kyivindependent.com/news-archive/rss/', active: true },
+  { id: 's_ua_ukrinform',region: 'ukraine',    reliability: 'high',   name: 'Ukrinform Nieuwsdienst (EN)', url: 'https://www.ukrinform.net/rss/block-lastnews', active: true },
+  { id: 's_ua_bbc_eu',  region: 'ukraine',     reliability: 'high',   name: 'BBC Europa & Oekraïne', url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml', active: true },
+  { id: 's_ua_tg_deep', region: 'ukraine',     reliability: 'low',    name: 'Telegram OSINT: DeepStateUA (@DeepStateUA)', url: 'https://rsshub.app/telegram/channel/DeepStateUA', active: true },
+  { id: 's_ua_tg_air',  region: 'ukraine',     reliability: 'high',   name: 'Telegram Alerts: Luchtmacht UA (@kpszsu)', url: 'https://rsshub.app/telegram/channel/kpszsu', active: true },
+  { id: 's_ua_tg_noel', region: 'ukraine',     reliability: 'low',    name: 'Telegram OSINT: NOELREPORTS (@noel_reports)', url: 'https://rsshub.app/telegram/channel/noel_reports', active: true },
+
+  // 🇱🇧 Libanon — Nieuws & Social Media / OSINT
+  { id: 's_lb_lorient', region: 'lebanon',     reliability: 'high',   name: "L'Orient Today (Libanon EN)", url: 'https://today.lorientlejour.com/rss', active: true },
+  { id: 's_gn_lb',      region: 'lebanon',     reliability: 'medium', name: 'Google Nieuws: Libanon & Beiroet', url: 'https://news.google.com/rss/search?q=(Lebanon+OR+Beirut+OR+UNIFIL+OR+Litani)+when:2d&hl=en-US&gl=US&ceid=US:en', active: true },
+  { id: 's_lb_tg_news', region: 'lebanon',     reliability: 'low',    name: 'Telegram OSINT: Lebanon News (@LebanonNews24)', url: 'https://rsshub.app/telegram/channel/LebanonNews24', active: true },
+
+  // 🇮🇶 Irak — Nieuws & Social Media / OSINT
+  { id: 's_iq_rudaw',   region: 'iraq',        reliability: 'medium', name: 'Rudaw English (Erbil / Irak)', url: 'https://www.rudaw.net/english/rss', active: true },
+  { id: 's_gn_iq',      region: 'iraq',        reliability: 'medium', name: 'Google Nieuws: Irak (Bagdad / Erbil / Basra)', url: 'https://news.google.com/rss/search?q=(Iraq+OR+Baghdad+OR+Erbil+OR+Basra+OR+Green+Zone)+when:2d&hl=en-US&gl=US&ceid=US:en', active: true },
+
+  // 🇸🇾 Syrië — Nieuws & Social Media / OSINT
+  { id: 's_sy_enab',    region: 'syria',       reliability: 'medium', name: 'Enab Baladi (Syrië EN)', url: 'https://english.enabbaladi.net/feed/', active: true },
+  { id: 's_gn_sy',      region: 'syria',       reliability: 'medium', name: 'Google Nieuws: Syrië (Damascus / Aleppo / Idlib)', url: 'https://news.google.com/rss/search?q=(Syria+OR+Damascus+OR+Aleppo+OR+Idlib+OR+Deir+ez-Zor)+when:2d&hl=en-US&gl=US&ceid=US:en', active: true },
+  { id: 's_sy_tg_lev',  region: 'syria',       reliability: 'low',    name: 'Telegram OSINT: Levant24 (@Levant_24)', url: 'https://rsshub.app/telegram/channel/Levant_24', active: true },
+
+  // 🇮🇷 Iran & 🌍 Overig Midden-Oosten — Nieuws, Maritiem & Social Media / OSINT
+  { id: 's_ir_intl',    region: 'iran',        reliability: 'medium', name: 'Iran International (EN)', url: 'https://www.iranintl.com/en/feed', active: true },
+  { id: 's_gn_ir',      region: 'iran',        reliability: 'medium', name: 'Google Nieuws: Iran (Teheran / Hormuz)', url: 'https://news.google.com/rss/search?q=(Iran+OR+Tehran+OR+Hormuz+OR+IRGC)+when:2d&hl=en-US&gl=US&ceid=US:en', active: true },
+  { id: 's_aj_me',      region: 'all',         reliability: 'medium', name: 'Al Jazeera (Midden-Oosten & Wereld)', url: 'https://www.aljazeera.com/xml/rss/all.xml', active: true },
+  { id: 's_bbc_me',     region: 'all',         reliability: 'high',   name: 'BBC Midden-Oosten', url: 'https://feeds.bbci.co.uk/news/world/middle_east/rss.xml', active: true },
+  { id: 's_me_tg_613',  region: 'mena_all',    reliability: 'low',    name: 'Telegram OSINT: OSINT613 (@osint613)', url: 'https://rsshub.app/telegram/channel/osint613', active: true },
+  { id: 's_gn_maritime',region: 'mena_all',    reliability: 'medium', name: 'Google Nieuws: Rode Zee, Hormuz & Maritiem', url: 'https://news.google.com/rss/search?q=(Hormuz+OR+Red+Sea+OR+UKMTO+OR+Houthi)+when:2d&hl=en-US&gl=US&ceid=US:en', active: true }
+];
+
+// Geografische matchers voor heel Midden-Oosten (Libanon, Irak, Syrië, Iran, Overig MENA)
+const PLACE_MATCHERS = [
+  // Libanon
+  { region: 'lebanon', name: 'Grand Serail / Centrum Beiroet', lat: 33.8966, lng: 35.5037, kw: ['grand serail', 'serail', 'downtown beirut', 'riad al-solh'] },
+  { region: 'lebanon', name: 'Salim Salam / Ring Beiroet', lat: 33.8895, lng: 35.5035, kw: ['salim salam', 'cola', 'mazraa'] },
+  { region: 'lebanon', name: 'Luchthavenweg Beiroet (BEY)', lat: 33.8547, lng: 35.4883, kw: ['beirut airport', 'rafic hariri', 'cocodi', 'luchthavenweg'] },
+  { region: 'lebanon', name: 'Dahieh (Zuid-Beiroet)', lat: 33.8588, lng: 35.5122, kw: ['dahieh', 'dahiyeh', 'haret hreik', 'ghobeiry'] },
+  { region: 'lebanon', name: 'Tayyouneh / Baabda', lat: 33.8736, lng: 35.5125, kw: ['tayyouneh', 'tayouneh', 'baabda', 'chiyah'] },
+  { region: 'lebanon', name: 'Tripoli / Noord-Libanon', lat: 34.4346, lng: 35.8362, kw: ['tripoli', 'akkar', 'north lebanon'] },
+  { region: 'lebanon', name: 'Bekaa / Baalbek', lat: 33.8167, lng: 35.8500, kw: ['bekaa', 'baalbek', 'zahle'] },
+  { region: 'lebanon', name: 'Zuid-Libanon (Tyrus / Sidon)', lat: 33.5614, lng: 35.3758, kw: ['tyre', 'sidon', 'saida', 'nabatieh', 'unifil', 'litani'] },
+  { region: 'lebanon', name: 'Beiroet / Libanon', lat: 33.8886, lng: 35.4955, kw: ['beirut', 'beiroet', 'lebanon', 'libanon', 'lebanese', 'hezbollah', 'laf'] },
+
+  // Irak
+  { region: 'iraq', name: 'Bagdad (Irak)', lat: 33.3152, lng: 44.3661, kw: ['baghdad', 'bagdad', 'green zone', 'sadr city', 'tahrir square baghdad'] },
+  { region: 'iraq', name: 'Erbil / Koerdistan (Irak)', lat: 36.1911, lng: 44.0092, kw: ['erbil', 'irbil', 'kurdistan', 'sulaymaniyah', 'duhok'] },
+  { region: 'iraq', name: 'Basra (Irak)', lat: 30.5085, lng: 47.7804, kw: ['basra', 'umm qasr'] },
+  { region: 'iraq', name: 'Mosoel / Kirkuk (Irak)', lat: 36.3489, lng: 43.1577, kw: ['mosul', 'mosoel', 'kirkuk', 'anbar', 'fallujah', 'ramadi', 'karbala', 'najaf'] },
+  { region: 'iraq', name: 'Irak (Algemeen)', lat: 33.2232, lng: 43.6793, kw: ['iraq', 'irak', 'iraqi', 'pmf', 'hashd'] },
+
+  // Syrië
+  { region: 'syria', name: 'Damascus (Syrië)', lat: 33.5138, lng: 36.2765, kw: ['damascus', 'mezzeh', 'sayyidah zaynab'] },
+  { region: 'syria', name: 'Aleppo (Syrië)', lat: 36.2021, lng: 37.1343, kw: ['aleppo'] },
+  { region: 'syria', name: 'Homs / Hama (Syrië)', lat: 34.7324, lng: 36.7137, kw: ['homs', 'hama', 'palmyra', 'tartus', 'latakia'] },
+  { region: 'syria', name: 'Idlib / Noord-Syrië', lat: 35.9306, lng: 36.6339, kw: ['idlib', 'afrin', 'manbij', 'kobani', 'qamishli', 'hasakah'] },
+  { region: 'syria', name: 'Deir ez-Zor / Oost-Syrië', lat: 35.3359, lng: 40.1408, kw: ['deir ez-zor', 'deir ezzor', 'raqqa', 'al-tanf'] },
+  { region: 'syria', name: 'Syrië (Algemeen)', lat: 34.8021, lng: 38.9968, kw: ['syria', 'syrie', 'syrië', 'syrian', 'sdf', 'hts'] },
+
+  // Iran
+  { region: 'iran', name: 'Teheran (Iran)', lat: 35.6892, lng: 51.3890, kw: ['tehran', 'teheran'] },
+  { region: 'iran', name: 'Isfahan / Natanz (Iran)', lat: 32.6546, lng: 51.6680, kw: ['isfahan', 'esfahan', 'natanz', 'fordow', 'qom'] },
+  { region: 'iran', name: 'Straat van Hormuz / Bandar Abbas', lat: 27.1832, lng: 56.2666, kw: ['hormuz', 'bandar abbas', 'bushehr', 'chabahar', 'kharg'] },
+  { region: 'iran', name: 'Tabriz / Mashhad / Ahvaz (Iran)', lat: 36.2605, lng: 59.6168, kw: ['mashhad', 'tabriz', 'shiraz', 'ahvaz', 'kerman', 'zahedan'] },
+  { region: 'iran', name: 'Iran (Algemeen)', lat: 32.4279, lng: 53.6880, kw: ['iran', 'iranian', 'irgc', 'khamenei', 'pezeshkian'] },
+
+  // Overig Midden-Oosten
+  { region: 'mena_other', name: 'Jordanië / Amman', lat: 31.9454, lng: 35.9284, kw: ['jordan', 'jordanie', 'jordanië', 'amman', 'aqaba'] },
+  { region: 'mena_other', name: 'Jeruzalem / Westelijke Jordaanoever / Gaza', lat: 31.7683, lng: 35.2137, kw: ['israel', 'gaza', 'jerusalem', 'west bank', 'tel aviv', 'haifa', 'golan'] },
+  { region: 'mena_other', name: 'Jemen / Rode Zee', lat: 15.3694, lng: 44.1910, kw: ['yemen', 'jemen', 'houthi', 'sanaa', 'hodeidah', 'red sea', 'bab al-mandab'] },
+  { region: 'mena_other', name: 'Saoedi-Arabië / Golfregio', lat: 24.7136, lng: 46.6753, kw: ['saudi', 'riyadh', 'uae', 'dubai', 'abu dhabi', 'qatar', 'doha', 'kuwait', 'bahrain', 'oman'] },
+
+  // 🇺🇦 Oekraïne
+  { region: 'ukraine', name: 'Kiev (Oekraïne)', lat: 50.4501, lng: 30.5234, kw: ['kyiv', 'kiev', 'kyiv region', 'boryspil'] },
+  { region: 'ukraine', name: 'Charkov (Oekraïne)', lat: 49.9935, lng: 36.2304, kw: ['kharkiv', 'charkov', 'kupiansk', 'izium'] },
+  { region: 'ukraine', name: 'Odessa / Zwarte Zee', lat: 46.4825, lng: 30.7233, kw: ['odesa', 'odessa', 'black sea', 'mykolaiv', 'kherson'] },
+  { region: 'ukraine', name: 'Dnipro / Zaporizja', lat: 48.4647, lng: 35.0462, kw: ['dnipro', 'zaporizhzhia', 'zaporizja', 'kryvyi rih'] },
+  { region: 'ukraine', name: 'Donbas / Frontlinie (Donetsk)', lat: 48.5889, lng: 37.9999, kw: ['donetsk', 'pokrovsk', 'kramatorsk', 'bakhmut', 'chasiv yar', 'sumy', 'kursk'] },
+  { region: 'ukraine', name: 'Lviv (West-Oekraïne)', lat: 49.8397, lng: 24.0297, kw: ['lviv', 'ternopil', 'ivano-frankivsk', 'rivne'] },
+  { region: 'ukraine', name: 'Oekraïne (Algemeen)', lat: 49.0139, lng: 31.2858, kw: ['ukraine', 'oekraine', 'oekraïne', 'ukrainian', 'zelensky', 'afu', 'zsu'] },
+
+  // 🇳🇱 Nederland (Vitale Infra, Cyber, Havens, Defensie & Openbare Orde)
+  { region: 'netherlands', name: 'Den Haag / Regeringscentrum & A12', lat: 52.0799, lng: 4.3113, kw: ['den haag', 'the hague', 'binnenhof', 'nctv', 'aivd', 'mivd', 'a12', 'scheveningen'] },
+  { region: 'netherlands', name: 'Schiphol / Haven Amsterdam', lat: 52.3105, lng: 4.7683, kw: ['amsterdam', 'schiphol', 'noord-holland', 'ijmuiden', 'noordzeekanaal'] },
+  { region: 'netherlands', name: 'Haven van Rotterdam / Maasvlakte / Botlek', lat: 51.9496, lng: 4.1453, kw: ['rotterdam', 'maasvlakte', 'europoort', 'havenbedrijf', 'botlek', 'pernis', 'moerdijk'] },
+  { region: 'netherlands', name: 'Utrecht / Spoor- & Energieknooppunt', lat: 52.0907, lng: 5.1214, kw: ['utrecht', 'amersfoort', 'hilversum', 'prorail', 'tennet', 'a2', 'a27'] },
+  { region: 'netherlands', name: 'Eindhoven / Defensie-regio Brabant', lat: 51.4416, lng: 5.4697, kw: ['eindhoven', 'volkel', 'gilze-rijen', 'noord-brabant', 'asml', 'woensdrecht', 'breda', 'tilburg'] },
+  { region: 'netherlands', name: 'Groningen / Eemshaven / Den Helder / Noordzee', lat: 53.2194, lng: 6.5665, kw: ['groningen', 'eemshaven', 'delfzijl', 'den helder', 'noordzee', 'north sea', 'gasunie', 'waddenzee'] },
+  { region: 'netherlands', name: 'Vlissingen / Westerschelde / Zeeland', lat: 51.4426, lng: 3.5708, kw: ['vlissingen', 'terneuzen', 'westerschelde', 'borssele', 'zeeland'] },
+  { region: 'netherlands', name: 'Nederland — Nationaal / Cyber (NCSC)', lat: 52.1326, lng: 5.2913, kw: ['nederland', 'netherlands', 'dutch', 'defensie', 'ncsc', 'politie', 'marechaussee', 'rijkswaterstaat', 'cyberaanval', 'ddos'] }
+];
+
+function detectRegionAndLocation(text, preferredRegion) {
+  const t = (text || '').toLowerCase();
+  for (const p of PLACE_MATCHERS) {
+    if (p.kw.some(k => {
+      if (k.length <= 3) return new RegExp('\\b' + k + '\\b', 'i').test(t);
+      return t.includes(k);
+    })) {
+      return { region: p.region, name: p.name, lat: p.lat, lng: p.lng };
+    }
+  }
+  if (preferredRegion && preferredRegion !== 'all') {
+    const fallbackCoords = {
+      mena_all:    [31.5, 42.5, 'Midden-Oosten'],
+      lebanon:     [33.8886, 35.4955, 'Libanon'],
+      iraq:        [33.3152, 44.3661, 'Irak'],
+      syria:       [33.5138, 36.2765, 'Syrië'],
+      iran:        [35.6892, 51.3890, 'Iran'],
+      mena_other:  [29.5, 39.0, 'Midden-Oosten'],
+      ukraine:     [50.4501, 30.5234, 'Oekraïne'],
+      netherlands: [52.1326, 5.2913, 'Nederland']
+    }[preferredRegion];
+    if (fallbackCoords) {
+      return {
+        region: preferredRegion === 'mena_all' ? 'mena_other' : preferredRegion,
+        name: fallbackCoords[2],
+        lat: fallbackCoords[0],
+        lng: fallbackCoords[1]
+      };
+    }
+  }
+  return null;
+}
+
+const INITIAL_ITEMS = [
+  {
+    id: 'm_ua_1',
+    region: 'ukraine',
+    timestamp: Date.parse('2026-12-03T06:30:00Z'),
+    date: '2026-12-03',
+    time: '08:30 EET',
+    category: 'threat',
+    location: 'Kiev (Oekraïne)',
+    lat: 50.4501, lng: 30.5234,
+    title: 'Luchtalarm en verhoogde drone-dreiging boven regio Kiev en Centraal-Oekraïne',
+    desc: 'Oekraïense luchtmacht meldt verhoogde inzet van verkennings- en aanvalsdrones; luchtverdediging actief.',
+    sources: ['The Kyiv Independent', 'Luchtmacht UA'],
+    reliability: 'high',
+    url: 'https://kyivindependent.com/',
+    autoTranslated: false
+  },
+  {
+    id: 'm_ua_2',
+    region: 'ukraine',
+    timestamp: Date.parse('2026-12-03T05:15:00Z'),
+    date: '2026-12-03',
+    time: '07:15 EET',
+    category: 'security',
+    location: 'Charkov (Oekraïne)',
+    lat: 49.9935, lng: 36.2304,
+    title: 'Intensieve gevechten en artillerie-activiteit langs het noordoostelijke front bij Charkov',
+    desc: 'Lokale autoriteiten en OSINT-monitors melden verhoogde militaire bewegingen en luchtverdedigingsinzet.',
+    sources: ['Ukrinform', 'DeepStateUA'],
+    reliability: 'high',
+    url: 'https://www.ukrinform.net/',
+    autoTranslated: false
+  },
+  {
+    id: 'm_nl_1',
+    region: 'netherlands',
+    timestamp: Date.parse('2026-12-03T07:15:00Z'),
+    date: '2026-12-03',
+    time: '08:15 CET',
+    category: 'ci',
+    location: 'Nederland — Nationaal / Cyber (NCSC)',
+    lat: 52.0799, lng: 4.3113,
+    title: 'NCSC & NCTV: Actuele cyber- en vitale-infrastructuurmonitoring voor overheid en energieketens',
+    desc: 'Focus op beveiligingsadviezen voor netwerkapparatuur, DDoS-weerbaarheid van publieke diensten en bescherming van energie- en havenknooppunten.',
+    sources: ['NCSC Nederland', 'NCTV'],
+    reliability: 'high',
+    url: 'https://www.ncsc.nl/',
+    autoTranslated: false
+  },
+  {
+    id: 'm_nl_2',
+    region: 'netherlands',
+    timestamp: Date.parse('2026-12-03T06:40:00Z'),
+    date: '2026-12-03',
+    time: '07:40 CET',
+    category: 'security',
+    location: 'Haven van Rotterdam / Maasvlakte / Botlek',
+    lat: 51.9496, lng: 4.1453,
+    title: 'Vitale infra & logistiek: Verscherpte maritieme en fysieke controle op havenknooppunten',
+    desc: 'Havenbedrijf, Douane en Zeehavenpolitie handhaven verhoogd toezicht op terminaltoegang, energielogistiek en onderzeese infrastructuur.',
+    sources: ['NOS Nieuws', 'Havenbedrijf Rotterdam'],
+    reliability: 'high',
+    url: 'https://nos.nl/',
+    autoTranslated: false
+  },
+  {
+    id: 'm_nl_3',
+    region: 'netherlands',
+    timestamp: Date.parse('2026-12-03T06:05:00Z'),
+    date: '2026-12-03',
+    time: '07:05 CET',
+    category: 'protest',
+    location: 'Den Haag / Regeringscentrum & A12',
+    lat: 52.0815, lng: 4.3240,
+    title: 'Openbare orde & mobiliteit: Aandacht voor aangekondigde demonstraties en verkeersdoorstroming Den Haag',
+    desc: 'Gemeente, politie en Rijkswaterstaat monitoren mogelijke verkeershinder rond toegangswegen en overheidsgebouwen.',
+    sources: ['NOS Nieuws Binnenland'],
+    reliability: 'high',
+    url: 'https://nos.nl/',
+    autoTranslated: false
+  },
+  {
+    id: 'm_ci_1',
+    region: 'lebanon',
+    timestamp: Date.parse('2026-12-03T06:10:00Z'),
+    date: '2026-12-03',
+    time: '08:10 EET',
+    category: 'ci',
+    location: 'Beiroet / Libanon',
+    lat: 33.8886, lng: 35.4955,
+    title: 'CI-waarschuwing: GPS-spoofing en GSM-onderschepping rond Beiroet en Zuid-Libanon',
+    desc: 'Verhoogde elektronische verstoring (GPS-afwijkingen tot enkele kilometers) en verhoogd risico op IMSI-catchers nabij gevoelige locaties.',
+    sources: ['OSINT Tech', 'OPS-NL'],
+    reliability: 'high',
+    url: 'https://www.google.com/search?q=GPS+spoofing+jamming+Beirut+Lebanon',
+    autoTranslated: false
+  },
+  {
+    id: 'm_ci_2',
+    region: 'iraq',
+    timestamp: Date.parse('2026-12-02T20:15:00Z'),
+    date: '2026-12-02',
+    time: '23:15 AST',
+    category: 'ci',
+    location: 'Bagdad (Irak)',
+    lat: 33.3152, lng: 44.3661,
+    title: 'Contra-inlichtingen: Phishing- en infiltratiepogingen gericht op buitenlandse delegaties',
+    desc: 'Meldingen van valse WhatsApp- en Telegram-accounts die zich voordoen als lokale contactpersonen om reisroutes en verblijfplaatsen uit te vragen.',
+    sources: ['Cyber-CERT', 'Team-melding'],
+    reliability: 'high',
+    url: 'https://www.google.com/search?q=phishing+impersonation+diplomatic+delegations+Baghdad+Iraq',
+    autoTranslated: false
+  },
+  {
+    id: 'm_lb_1',
+    region: 'lebanon',
+    timestamp: Date.parse('2026-12-03T05:45:00Z'),
+    date: '2026-12-03',
+    time: '07:45 EET',
+    category: 'security',
+    location: 'Tayyouneh / Baabda',
+    lat: 33.8736, lng: 35.5125,
+    title: 'Libanees leger handhaaft verhoogde paraatheid bij knooppunten Beiroet',
+    desc: 'Extra militaire controleposten bij Tayyouneh, Baabda en de luchthavenweg om nieuwe wegblokkades te voorkomen.',
+    sources: ['Reuters', 'NNA'],
+    url: 'https://www.google.com/search?q=Lebanon+army+Beirut+December+2026',
+    autoTranslated: true
+  },
+  {
+    id: 'm_iq_1',
+    region: 'iraq',
+    timestamp: Date.parse('2026-12-03T04:30:00Z'),
+    date: '2026-12-03',
+    time: '07:30 AST',
+    category: 'security',
+    location: 'Bagdad (Irak)',
+    lat: 33.3022, lng: 44.3853,
+    title: 'Verhoogde toegangscontroles rond diplomatieke zone in Bagdad',
+    desc: 'Iraakse veiligheidstroepen voeren extra controles uit op toegangswegen richting de Green Zone en luchthavenroute.',
+    sources: ['INA', 'Rudaw'],
+    url: 'https://www.google.com/search?q=Baghdad+security+Green+Zone+December+2026',
+    autoTranslated: true
+  },
+  {
+    id: 'm_sy_1',
+    region: 'syria',
+    timestamp: Date.parse('2026-12-02T21:00:00Z'),
+    date: '2026-12-02',
+    time: '23:00 EET',
+    category: 'incident',
+    location: 'Deir ez-Zor / Oost-Syrië',
+    lat: 35.3359, lng: 40.1408,
+    title: 'Veiligheidsincidenten en patrouilles langs hoofdroutes Oost-Syrië',
+    desc: 'Meldingen van beschietingen en verhoogde militaire activiteit nabij oversteekplaatsen in de provincie Deir ez-Zor.',
+    sources: ['SOHR', 'Al Jazeera'],
+    url: 'https://www.google.com/search?q=Deir+ez-Zor+Syria+security+December+2026',
+    autoTranslated: true
+  },
+  {
+    id: 'm_ir_1',
+    region: 'iran',
+    timestamp: Date.parse('2026-12-02T19:40:00Z'),
+    date: '2026-12-02',
+    time: '23:10 IRST',
+    category: 'threat',
+    location: 'Straat van Hormuz / Bandar Abbas',
+    lat: 27.1832, lng: 56.2666,
+    title: 'Waarschuwing voor verhoogde maritieme activiteit in de Straat van Hormuz',
+    desc: 'Scheepvaartmonitors melden extra marinepatrouilles en communicatiewaarschuwingen nabij Bandar Abbas.',
+    sources: ['UKMTO', 'Reuters'],
+    url: 'https://www.google.com/search?q=Strait+of+Hormuz+maritime+warning+December+2026',
+    autoTranslated: true
+  },
+  {
+    id: 'm_lb_2',
+    region: 'lebanon',
+    timestamp: Date.parse('2026-12-02T18:25:00Z'),
+    date: '2026-12-02',
+    time: '20:25 EET',
+    category: 'protest',
+    location: 'Salim Salam / Ring Beiroet',
+    lat: 33.8895, lng: 35.5035,
+    title: 'Wegblokkades met brandende banden op Salim Salam en Ring; deels heropend',
+    desc: 'Demonstranten blokkeerden hoofdwegen waaronder Salim Salam en de Ring met brandende banden.',
+    sources: ['Newscord', 'NNA'],
+    url: 'https://www.google.com/search?q=Salim+Salam+Beirut+protests+December+2026',
+    autoTranslated: true
+  }
+];
+
+let MONITOR_SOURCES = [...DEFAULT_SOURCES];
+let OSINT_ITEMS = [...INITIAL_ITEMS];
+let activeRegion = 'all';
+let currentFilter = 'all';
+let selectedId = OSINT_ITEMS[0].id;
+let autoTimer = null;
+let teamSyncTimer = null;
+let teamRoom = '';
+let soundEnabled = false;
+let leafletMap = null;
+let leafletMarkers = [];
+let routePolyline = null;
+const translationCache = new Map();
+
+// Geluidswaarschuwing via Web Audio API (geen extern audiobestand nodig)
+function playAlertBeep() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (e) {}
+}
+
+function toggleSoundAlerts() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById('btn-sound');
+  if (soundEnabled) {
+    btn.classList.add('active-toggle');
+    btn.textContent = '🔔 Geluid: AAN';
+    playAlertBeep();
+  } else {
+    btn.classList.remove('active-toggle');
+    btn.textContent = '🔔 Geluid: UIT';
+  }
+}
+
+// Automatische vertaling naar Nederlands
+async function translateToDutch(text) {
+  const clean = (text || '').trim();
+  if (!clean) return '';
+  if (translationCache.has(clean)) return translationCache.get(clean);
+
+  try {
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=nl&dt=t&q=' + encodeURIComponent(clean.slice(0, 550));
+    const res = await fetchWithTimeout(url, {}, 5000);
+    const data = await res.json();
+    if (Array.isArray(data) && Array.isArray(data[0])) {
+      const translated = data[0].map(part => part[0] || '').join('').trim();
+      if (translated) {
+        translationCache.set(clean, translated);
+        return translated;
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const res2 = await fetchWithTimeout('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(clean.slice(0, 450)) + '&langpair=en|nl');
+    const data2 = await res2.json();
+    const tr2 = data2?.responseData?.translatedText;
+    if (tr2 && !tr2.includes('MYMEMORY WARNING')) {
+      translationCache.set(clean, tr2);
+      return tr2;
+    }
+  } catch (e) {}
+
+  return clean;
+}
+
+// Slimme dubbele-melding-bundeling (Jaccard woordovereenkomst)
+function titleSimilarity(a, b) {
+  const stop = new Set(['the','and','for','with','from','that','this','into','over','after','naar','voor','met','van','een','het','bij','aan','in','on','at','to','of','is','are','in']);
+  const tok = s => new Set(s.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2 && !stop.has(w)));
+  const sa = tok(a), sb = tok(b);
+  if (sa.size === 0 || sb.size === 0) return 0;
+  let inter = 0;
+  sa.forEach(w => { if (sb.has(w)) inter++; });
+  return inter / Math.min(sa.size, sb.size);
+}
+
+function findSimilarExistingItem(newTitle, newRegion, newTs) {
+  return OSINT_ITEMS.find(it => {
+    if (it.region !== newRegion) return false;
+    if (Math.abs((it.timestamp || 0) - newTs) > 18 * 3600 * 1000) return false; // binnen 18 uur
+    return titleSimilarity(it.title, newTitle) >= 0.58;
+  });
+}
+
+function sortItemsNewestFirst() {
+  OSINT_ITEMS.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+}
+
+// --- TEAM SYNC (Gedeelde cloud-ruimte via ntfy/kv-kanaal zodat collega's direct elkaars invoer zien) ---
+function openTeamModal() {
+  document.getElementById('team-room-input').value = teamRoom;
+  document.getElementById('team-sync-status').textContent = teamRoom
+    ? `🟢 Verbonden met team-ruimte: "${teamRoom}" (automatische sync elke 20s)`
+    : 'Status: Alleen lokale opslag actief.';
+  document.getElementById('team-modal').classList.add('open');
+}
+
+function activateTeamRoom() {
+  const val = document.getElementById('team-room-input').value.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+  if (!val) {
+    alert('Vul een geldige teamcode in (letters, cijfers of streepjes).');
+    return;
+  }
+  teamRoom = val;
+  localStorage.setItem('mena_osint_team_room', teamRoom);
+  startTeamSyncLoop();
+  pushTeamState();
+  closeModal('team-modal');
+}
+
+function disconnectTeamRoom() {
+  teamRoom = '';
+  localStorage.removeItem('mena_osint_team_room');
+  if (teamSyncTimer) clearInterval(teamSyncTimer);
+  updateTeamSyncButton();
+  closeModal('team-modal');
+}
+
+function updateTeamSyncButton() {
+  const btn = document.getElementById('btn-team-sync');
+  if (teamRoom) {
+    btn.classList.add('sync-on');
+    btn.textContent = `👥 Team: ${teamRoom}`;
+  } else {
+    btn.classList.remove('sync-on');
+    btn.textContent = '👥 Team Sync: Lokaal';
+  }
+}
+
+async function pushTeamState() {
+  if (!teamRoom) return;
+  try {
+    const customItems = OSINT_ITEMS.filter(it => it.isCustom).slice(0, 25);
+    const defaultUrls = new Set(DEFAULT_SOURCES.map(x => x.url));
+    const extraSources = MONITOR_SOURCES.filter(s => !defaultUrls.has(s.url));
+    const payload = JSON.stringify({ updated: Date.now(), items: customItems, sources: extraSources });
+    await fetch(`https://ntfy.sh/mena_osint_sync_${teamRoom}`, {
+      method: 'POST',
+      body: payload
+    });
+  } catch (e) {}
+}
+
+async function pullTeamState() {
+  if (!teamRoom) return;
+  try {
+    const res = await fetch(`https://ntfy.sh/mena_osint_sync_${teamRoom}/json?poll=1&since=24h`);
+    const text = await res.text();
+    const lines = text.trim().split('\n').filter(Boolean);
+    let changed = false;
+    for (const line of lines) {
+      try {
+        const evt = JSON.parse(line);
+        if (!evt.message) continue;
+        const data = JSON.parse(evt.message);
+        if (Array.isArray(data.items)) {
+          const existingIds = new Set(OSINT_ITEMS.map(x => x.id));
+          data.items.forEach(it => {
+            if (!existingIds.has(it.id)) {
+              OSINT_ITEMS.unshift(it);
+              changed = true;
+            }
+          });
+        }
+        if (Array.isArray(data.sources)) {
+          const existingUrls = new Set(MONITOR_SOURCES.map(x => x.url));
+          data.sources.forEach(s => {
+            if (!existingUrls.has(s.url)) {
+              MONITOR_SOURCES.unshift(s);
+              changed = true;
+            }
+          });
+        }
+      } catch (e) {}
+    }
+    if (changed) {
+      saveSourcesLocal();
+      try {
+        const customOnly = OSINT_ITEMS.filter(x => x.isCustom).slice(0, 50);
+        localStorage.setItem('mena_osint_custom_v1', JSON.stringify(customOnly));
+      } catch (e) {}
+      sortItemsNewestFirst();
+      renderSourcesList();
+      renderLists();
+      evaluateRouteSafety();
+    }
+  } catch (e) {}
+}
+
+function startTeamSyncLoop() {
+  updateTeamSyncButton();
+  if (teamSyncTimer) clearInterval(teamSyncTimer);
+  if (!teamRoom) return;
+  pullTeamState();
+  teamSyncTimer = setInterval(pullTeamState, 20000);
+}
+
+// --- OPSLAG & DEEL-STATE ---
+function encodeCompactState(obj) {
+  const json = JSON.stringify(obj);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeCompactState(str) {
+  let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  return JSON.parse(decodeURIComponent(escape(atob(b64))));
+}
+
+function loadSavedOrSharedState() {
+  teamRoom = localStorage.getItem('mena_osint_team_room') || '';
+  try {
+    const hash = window.location.hash || '';
+    if (hash.startsWith('#s=')) {
+      const parsed = decodeCompactState(hash.slice(3));
+      if (parsed.r && REGION_CONFIG[parsed.r]) activeRegion = parsed.r;
+      if (parsed.t) teamRoom = parsed.t;
+      if (Array.isArray(parsed.s)) {
+        const existingUrls = new Set(MONITOR_SOURCES.map(x => x.url));
+        parsed.s.forEach((arr, i) => {
+          if (!existingUrls.has(arr[1])) {
+            MONITOR_SOURCES.unshift({ id: 'sh_src_' + i, name: arr[0], url: arr[1], region: arr[2] || 'all', reliability: arr[3] || 'medium', active: true });
+          }
+        });
+      }
+      if (Array.isArray(parsed.c)) {
+        parsed.c.forEach((arr, i) => {
+          OSINT_ITEMS.unshift({
+            id: 'sh_c_' + i,
+            region: arr[0] || 'lebanon',
+            timestamp: arr[1] || Date.now(),
+            date: arr[2] || new Date().toISOString().slice(0, 10),
+            time: arr[3] || 'LIVE',
+            category: arr[4] || 'news',
+            location: arr[5] || 'Midden-Oosten',
+            lat: arr[6] || 33.8886,
+            lng: arr[7] || 35.4955,
+            title: arr[8] || '',
+            desc: arr[9] || arr[8] || '',
+            sources: [arr[10] || 'Gedeelde melding'],
+            url: arr[11] || '',
+            reliability: arr[12] || 'medium',
+            isCustom: true
+          });
+        });
+      }
+    } else {
+      const savedSrc = JSON.parse(localStorage.getItem('mena_osint_sources_v1') || 'null');
+      if (Array.isArray(savedSrc)) MONITOR_SOURCES = savedSrc;
+      const savedCustom = JSON.parse(localStorage.getItem('mena_osint_custom_v1') || '[]');
+      if (Array.isArray(savedCustom) && savedCustom.length) OSINT_ITEMS = [...savedCustom, ...OSINT_ITEMS];
+    }
+  } catch (e) {}
+
+  sortItemsNewestFirst();
+  selectedId = OSINT_ITEMS[0]?.id;
+}
+
+function saveSourcesLocal() {
+  try { localStorage.setItem('mena_osint_sources_v1', JSON.stringify(MONITOR_SOURCES)); } catch (e) {}
+}
+
+function classifyText(text) {
+  const t = text.toLowerCase();
+  if (t.includes('espionage') || t.includes('spion') || t.includes('jamming') || t.includes('spoofing') || t.includes('cyber') || t.includes('hack') || t.includes('surveillance') || t.includes('infiltrat') || t.includes('intelligence') || t.includes('counterintelligence') || t.includes('wiretap') || t.includes('imsi')) return 'ci';
+  if (t.includes('threat') || t.includes('warn') || t.includes('dreig') || t.includes('escalat') || t.includes('waarschuw') || t.includes('missile') || t.includes('drone')) return 'threat';
+  if (t.includes('protest') || t.includes('block') || t.includes('blokk') || t.includes('road') || t.includes('demonstrat') || t.includes('rally') || t.includes('tire')) return 'protest';
+  if (t.includes('army') || t.includes('leger') || t.includes('laf') || t.includes('troops') || t.includes('security forces') || t.includes('patrol')) return 'security';
+  if (t.includes('killed') || t.includes('gedood') || t.includes('clash') || t.includes('explosion') || t.includes('strike') || t.includes('attack') || t.includes('incident')) return 'incident';
+  return 'news';
+}
+
+// --- KAART & ROUTE-CHECK ---
+
+// --- KAARTLAGEN: WEER, TERREIN & NETWERKDEKKING (GPS / GSM / SATELLIET) ---
+let baseTileLayer = null;
+let terrainTileLayer = null;
+let weatherRadarLayer = null;
+let networkOverlayGroup = null;
+
+function clampZoomToLayer(maxSupportedZoom) {
+  if (!leafletMap) return;
+  if (leafletMap.getZoom() > maxSupportedZoom) {
+    leafletMap.setZoom(maxSupportedZoom);
+  }
+}
+
+let weeklyForecastVisible = false;
+
+function weatherCodeIcon(code) {
+  if (code === 0) return '☀️';
+  if ([1, 2].includes(code)) return '🌤️';
+  if (code === 3) return '☁️';
+  if ([45, 48].includes(code)) return '🌫️';
+  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return '🌧️';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return '🌨️';
+  if ([95, 96, 99].includes(code)) return '⛈️';
+  return '🌡️';
+}
+
+async function loadWeeklyForecast(lat, lng) {
+  const forecastBox = document.getElementById('weekly-forecast-box');
+  if (!forecastBox) return;
+  forecastBox.innerHTML = '⏳ Weekverwachting laden...';
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&timezone=auto`;
+    const res = await fetchWithTimeout(url, {}, 5000);
+    const data = await res.json();
+    const d = data?.daily;
+    if (!d || !Array.isArray(d.time)) {
+      forecastBox.textContent = 'Geen weekverwachting beschikbaar.';
+      return;
+    }
+    const rows = d.time.slice(0, 7).map((dateStr, i) => {
+      const dt = new Date(dateStr + 'T12:00:00');
+      const dag = dt.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+      const ico = weatherCodeIcon(d.weather_code?.[i]);
+      const tMax = Math.round(d.temperature_2m_max?.[i]);
+      const tMin = Math.round(d.temperature_2m_min?.[i]);
+      const rain = (d.precipitation_sum?.[i] ?? 0).toFixed(1);
+      const wind = Math.round(d.wind_speed_10m_max?.[i] ?? 0);
+      return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:3px 0; border-bottom:1px solid rgba(148,163,184,0.15);">
+        <span><strong>${escapeHtml(dag)}</strong> ${ico}</span>
+        <span>${tMin}° / <strong>${tMax}°C</strong></span>
+        <span>💧${rain}mm • 💨${wind}km/u</span>
+      </div>`;
+    }).join('');
+    forecastBox.innerHTML = rows || 'Geen weekverwachting beschikbaar.';
+  } catch (e) {
+    forecastBox.textContent = 'Weekverwachting kon niet worden geladen.';
+  }
+}
+
+async function toggleWeeklyForecast() {
+  const box = document.getElementById('weekly-forecast-box');
+  const btn = document.getElementById('btn-toggle-forecast');
+  if (!box || !btn) return;
+  weeklyForecastVisible = !weeklyForecastVisible;
+  if (!weeklyForecastVisible) {
+    box.style.display = 'none';
+    btn.textContent = 'Toon weekverwachting';
+    return;
+  }
+  box.style.display = 'block';
+  btn.textContent = 'Verberg';
+  const c = leafletMap ? leafletMap.getCenter() : { lat: 33.88, lng: 35.51 };
+  await loadWeeklyForecast(c.lat, c.lng);
+}
+
+async function toggleWeatherLayer(enabled) {
+  const infoBox = document.getElementById('weather-info-box');
+  const controlsBox = document.getElementById('forecast-controls-box');
+  const forecastBox = document.getElementById('weekly-forecast-box');
+  if (!enabled) {
+    if (weatherRadarLayer && leafletMap) leafletMap.removeLayer(weatherRadarLayer);
+    weatherRadarLayer = null;
+    if (leafletMap) leafletMap.setMaxZoom(19);
+    infoBox.style.display = 'none';
+    if (controlsBox) controlsBox.style.display = 'none';
+    if (forecastBox) forecastBox.style.display = 'none';
+    weeklyForecastVisible = false;
+    const btn = document.getElementById('btn-toggle-forecast');
+    if (btn) btn.textContent = 'Toon weekverwachting';
+    return;
+  }
+  infoBox.style.display = 'block';
+  infoBox.textContent = '⏳ Actuele buienradar & weer ophalen...';
+  if (controlsBox) controlsBox.style.display = 'block';
+
+  // RainViewer radar ondersteunt zoom tot ca. 7-8; gebruik maxNativeZoom zodat Leaflet automatisch schaalt bij verder inzoomen
+  try {
+    const rvRes = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+    const rvData = await rvRes.json();
+    const past = rvData?.radar?.past;
+    if (Array.isArray(past) && past.length > 0 && leafletMap) {
+      const latestPath = past[past.length - 1].path;
+      if (weatherRadarLayer) leafletMap.removeLayer(weatherRadarLayer);
+      weatherRadarLayer = L.tileLayer(`https://tilecache.rainviewer.com${latestPath}/256/{z}/{x}/{y}/2/1_1.png`, {
+        opacity: 0.62,
+        minNativeZoom: 0,
+        maxNativeZoom: 7,
+        maxZoom: 19,
+        zIndex: 400
+      }).addTo(leafletMap);
+    }
+  } catch (e) {}
+
+  // Actueel weer voor het midden van de kaart via Open-Meteo (gratis, geen API-key)
+  try {
+    const c = leafletMap ? leafletMap.getCenter() : { lat: 33.88, lng: 35.51 };
+    const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(2)}&longitude=${c.lng.toFixed(2)}&current=temperature_2m,wind_speed_10m,visibility,weather_code`);
+    const wData = await wRes.json();
+    const cur = wData?.current;
+    if (cur) {
+      const visKm = cur.visibility ? (cur.visibility / 1000).toFixed(1) + ' km' : 'n.b.';
+      infoBox.innerHTML = `🌡️ <strong>${cur.temperature_2m}°C</strong> • 💨 Wind: <strong>${cur.wind_speed_10m} km/u</strong> • 👁️ Zicht: <strong>${visKm}</strong> (Radar actief)`;
+    } else {
+      infoBox.textContent = '🌦️ Neerslagradar geactiveerd op de kaart.';
+    }
+    if (weeklyForecastVisible) {
+      await loadWeeklyForecast(c.lat, c.lng);
+    }
+  } catch (e) {
+    infoBox.textContent = '🌦️ Neerslagradar geactiveerd op de kaart.';
+  }
+}
+
+function toggleTerrainLayer(enabled) {
+  if (!leafletMap) return;
+  const tilePane = document.querySelector('.leaflet-tile-pane');
+  if (enabled) {
+    clampZoomToLayer(15);
+    if (!terrainTileLayer) {
+      terrainTileLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        minNativeZoom: 0,
+        maxNativeZoom: 15,
+        maxZoom: 19,
+        attribution: '&copy; OpenTopoMap (SRTM)'
+      });
+    }
+    if (baseTileLayer) leafletMap.removeLayer(baseTileLayer);
+    terrainTileLayer.addTo(leafletMap);
+    if (tilePane) tilePane.style.filter = 'brightness(88%) contrast(105%)';
+  } else {
+    if (terrainTileLayer) leafletMap.removeLayer(terrainTileLayer);
+    if (baseTileLayer) baseTileLayer.addTo(leafletMap);
+    if (tilePane) tilePane.style.filter = '';
+  }
+}
+
+function toggleNetworkLayer(enabled) {
+  const box = document.getElementById('network-info-box');
+  if (!enabled) {
+    box.style.display = 'none';
+    if (networkOverlayGroup && leafletMap) leafletMap.removeLayer(networkOverlayGroup);
+    networkOverlayGroup = null;
+    return;
+  }
+  box.style.display = 'block';
+  if (!leafletMap) return;
+  if (networkOverlayGroup) leafletMap.removeLayer(networkOverlayGroup);
+  networkOverlayGroup = L.layerGroup().addTo(leafletMap);
+
+  // Bekende GPS-jamming/spoofing zones & stedelijke GSM-dekkingskernen in MENA
+  const netZones = [
+    { lat: 33.85, lng: 35.50, r: 28000, color: '#ef4444', label: '⚠️ GPS-verstoring / Spoofing-risico (Beiroet & Zuid-Libanon) | GSM 4G: Goed | Sat: Beschikbaar' },
+    { lat: 33.31, lng: 44.36, r: 35000, color: '#f59e0b', label: '📶 Bagdad: GSM/4G hoog, lokaal EW/jamming rond Green Zone | Sat: Beschikbaar' },
+    { lat: 33.51, lng: 36.28, r: 30000, color: '#ef4444', label: '⚠️ Damascus: GPS-jamming frequent, GSM beperkt | Satelliet aanbevolen' },
+    { lat: 27.18, lng: 56.26, r: 55000, color: '#ef4444', label: '⚠️ Straat van Hormuz: Maritieme GPS/AIS-spoofing actief | Sat (Inmarsat/Iridium): Primair' },
+    { lat: 35.69, lng: 51.39, r: 32000, color: '#3b82f6', label: '📶 Teheran: GSM/4G stedelijk actief (internetfiltering), GPS lokaal verstoord' },
+    { lat: 50.45, lng: 30.52, r: 42000, color: '#ef4444', label: '⚠️ Kiev: Actieve GPS-spoofing tijdens luchtalarm | GSM/4G robuust | Starlink/Sat actief' },
+    { lat: 49.99, lng: 36.23, r: 45000, color: '#ef4444', label: '⚠️ Charkov & Frontlinie: Zware EW / GPS-jamming actief | GSM beperkt nabij front' },
+    { lat: 46.48, lng: 30.72, r: 40000, color: '#f59e0b', label: '⚠️ Odessa / Zwarte Zee: Maritieme GNSS-verstoring actief | Sat/VHF noodzakelijk' },
+    { lat: 52.31, lng: 4.77, r: 18000, color: '#10b981', label: '✅ Schiphol / Randstad: 4G/5G-dekking optimaal | Normale GNSS-ontvangst' },
+    { lat: 51.95, lng: 4.15, r: 22000, color: '#3b82f6', label: '📶 Haven van Rotterdam: 4G/5G & maritieme AIS/VHF volledig operationeel' }
+  ];
+
+  netZones.forEach(z => {
+    const circle = L.circle([z.lat, z.lng], {
+      radius: z.r,
+      color: z.color,
+      fillColor: z.color,
+      fillOpacity: 0.14,
+      weight: 1.5,
+      dashArray: '5, 5'
+    }).addTo(networkOverlayGroup);
+    circle.bindTooltip(z.label, { sticky: true });
+  });
+}
+
+function initMap() {
+  if (typeof L === 'undefined') {
+    setTimeout(() => { if (typeof L !== 'undefined' && !leafletMap) initMap(); }, 400);
+    return;
+  }
+  const mapEl = document.getElementById('map-canvas');
+  if (!mapEl || leafletMap) return;
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  leafletMap = L.map('map-canvas', {
+    zoomControl: true,
+    scrollWheelZoom: true,
+    doubleClickZoom: true,
+    touchZoom: true,
+    boxZoom: true,
+    dragging: true
+  }).setView(cfg.center, cfg.zoom);
+  let tileFallbackApplied = false;
+  baseTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap',
+    minNativeZoom: 0,
+    maxNativeZoom: 19,
+    maxZoom: 19
+  });
+  baseTileLayer.on('tileerror', function() {
+    if (tileFallbackApplied || !leafletMap) return;
+    tileFallbackApplied = true;
+    try { leafletMap.removeLayer(baseTileLayer); } catch (e) {}
+    baseTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd',
+      minNativeZoom: 0,
+      maxNativeZoom: 19,
+      maxZoom: 19
+    }).addTo(leafletMap);
+  });
+  baseTileLayer.addTo(leafletMap);
+  leafletMap.on('click', function(e) {
+    if (!customPickArmed) return;
+    customPickArmed = false;
+    leafletMap.getContainer().style.cursor = '';
+    const btn = document.getElementById('btn-pick-pin');
+    if (btn) btn.textContent = '📌 Prik punt';
+    customPinCoords = [Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5))];
+    const lbl = document.getElementById('custom-pin-label');
+    if (lbl) lbl.textContent = `Punt: ${customPinCoords[0]}, ${customPinCoords[1]}`;
+    const sel = document.getElementById('route-select');
+    if (sel) sel.value = 'custom_pin';
+    evaluateRouteSafety();
+  });
+  renderMarkers();
+  setTimeout(() => leafletMap.invalidateSize(), 200);
+}
+
+function renderMarkers() {
+  if (!leafletMap) return;
+  leafletMarkers.forEach(m => leafletMap.removeLayer(m));
+  leafletMarkers = [];
+
+  const visible = getFilteredItems();
+  const coordSeen = new Map();
+  visible.forEach(item => {
+    const isSel = item.id === selectedId;
+    const meta = CATEGORY_META[item.category] || CATEGORY_META.news;
+    const key = `${Number(item.lat).toFixed(4)},${Number(item.lng).toFixed(4)}`;
+    const idxSame = coordSeen.get(key) || 0;
+    coordSeen.set(key, idxSame + 1);
+    const angle = idxSame * 1.15;
+    const offset = idxSame === 0 ? 0 : 0.0045 * Math.min(idxSame, 5);
+    const mLat = Number(item.lat) + (idxSame === 0 ? 0 : Math.cos(angle) * offset);
+    const mLng = Number(item.lng) + (idxSame === 0 ? 0 : Math.sin(angle) * offset);
+    const marker = L.circleMarker([mLat, mLng], {
+      radius: isSel ? 11 : 7.5,
+      fillColor: meta.color,
+      color: '#ffffff',
+      weight: isSel ? 3 : 1.5,
+      opacity: 1,
+      fillOpacity: 0.92
+    }).addTo(leafletMap);
+    marker.bindTooltip(`${item.location}: ${item.title}`, { direction: 'top' });
+    marker.on('click', () => selectItem(item.id));
+    leafletMarkers.push(marker);
+  });
+}
+
+// Afstand in km tussen punt en lijnstuk (voor 2 km route-check)
+function distPointToSegmentKm(lat, lng, lat1, lng1, lat2, lng2) {
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110.57;
+  const px = lng * kx, py = lat * ky;
+  const x1 = lng1 * kx, y1 = lat1 * ky;
+  const x2 = lng2 * kx, y2 = lat2 * ky;
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = x1 + t * dx, cy = y1 + t * dy;
+  return Math.hypot(px - cx, py - cy);
+}
+
+function evaluateRouteSafety() {
+  const key = document.getElementById('route-select').value;
+  const radiusKm = Number(document.getElementById('route-radius-select')?.value || 5);
+  const statusEl = document.getElementById('route-status-text');
+  const hitsEl = document.getElementById('route-hits-list');
+
+  if (routePolyline && leafletMap) {
+    leafletMap.removeLayer(routePolyline);
+    routePolyline = null;
+  }
+  if (customPinCircle && leafletMap) {
+    leafletMap.removeLayer(customPinCircle);
+    customPinCircle = null;
+  }
+  if (hitsEl) {
+    hitsEl.style.display = 'none';
+    hitsEl.innerHTML = '';
+  }
+
+  const showHits = (hits, targetLabel) => {
+    if (hits.length > 0) {
+      statusEl.className = 'route-status-warn';
+      statusEl.textContent = `⚠️ WAARSCHUWING: ${hits.length} melding(en) binnen ${radiusKm} km van ${targetLabel}`;
+      if (hitsEl) {
+        hitsEl.style.display = 'block';
+        hitsEl.innerHTML = hits.slice(0, 5).map(h => `• <strong>${escapeHtml(h.location)}</strong>: ${escapeHtml(h.title)}`).join('<br/>');
+      }
+    } else {
+      statusEl.className = 'route-status-ok';
+      statusEl.textContent = `✅ Geen actieve incidenten of wegblokkades binnen ${radiusKm} km van ${targetLabel}.`;
+    }
+  };
+
+  if (key === 'custom_pin') {
+    if (!customPinCoords) {
+      statusEl.className = '';
+      statusEl.style.color = 'var(--muted)';
+      statusEl.textContent = `Klik op "Prik punt" en daarna op een punt op de kaart voor een ${radiusKm} km straalcheck.`;
+      return;
+    }
+    if (leafletMap) {
+      customPinCircle = L.circle(customPinCoords, { radius: radiusKm * 1000, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.14, weight: 2 }).addTo(leafletMap);
+      leafletMap.setView(customPinCoords, Math.max(leafletMap.getZoom(), 11));
+    }
+    const hits = OSINT_ITEMS.filter(it => it.category !== 'news' && haversineKm(customPinCoords[0], customPinCoords[1], it.lat, it.lng) <= radiusKm);
+    showHits(hits, 'gekozen kaartpunt');
+    return;
+  }
+
+  if (key === 'none' || !MONITORED_ROUTES[key]) {
+    statusEl.className = '';
+    statusEl.style.color = 'var(--muted)';
+    statusEl.textContent = 'Kies een route of prik een vast referentiepunt voor afstandsanalyse.';
+    return;
+  }
+
+  const route = MONITORED_ROUTES[key];
+  if (leafletMap) {
+    routePolyline = L.polyline(route.points, { color: '#38bdf8', weight: 4, opacity: 0.85, dashArray: '6, 6' }).addTo(leafletMap);
+    leafletMap.fitBounds(routePolyline.getBounds(), { padding: [45, 45] });
+  }
+
+  const hits = OSINT_ITEMS.filter(it => {
+    if (it.category === 'news') return false;
+    for (let i = 0; i < route.points.length - 1; i++) {
+      const [a1, a2] = route.points[i];
+      const [b1, b2] = route.points[i + 1];
+      if (distPointToSegmentKm(it.lat, it.lng, a1, a2, b1, b2) <= radiusKm) return true;
+    }
+    return false;
+  });
+
+  showHits(hits, route.name);
+}
+
+// --- REGIO & FILTERS ---
+function setRegion(reg, el) {
+  activeRegion = REGION_CONFIG[reg] ? reg : 'all';
+  document.querySelectorAll('.region-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.region === activeRegion);
+  });
+  const sel = document.getElementById('region-select');
+  if (sel && sel.value !== activeRegion) sel.value = activeRegion;
+
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  document.getElementById('map-status-pill').textContent = `● Regio: ${cfg.label}`;
+  if (leafletMap) leafletMap.setView(cfg.center, cfg.zoom);
+  updateClock();
+  renderLists();
+  const visible = getFilteredItems();
+  if (visible.length > 0) selectItem(visible[0].id, false);
+}
+
+function syncDateFilterOptions() {
+  const sel = document.getElementById('date-filter');
+  if (!sel) return;
+  const prev = sel.value || 'all';
+  const dates = Array.from(new Set(
+    OSINT_ITEMS
+      .filter(it => matchesActiveRegion(it.region))
+      .map(it => it.date)
+      .filter(Boolean)
+  )).sort((a, b) => b.localeCompare(a));
+
+  sel.innerHTML = '<option value="all">📅 Datum: Alle dagen</option>';
+  dates.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d;
+    opt.textContent = `📅 ${d}`;
+    sel.appendChild(opt);
+  });
+  sel.value = dates.includes(prev) ? prev : 'all';
+}
+
+const REVIEW_META = {
+  new:      { label: '🔵 Nieuw',        cls: 'rev-new',      next: 'checked' },
+  checked:  { label: '🟢 Gecontroleerd', cls: 'rev-checked',  next: 'escalate' },
+  escalate: { label: '🔴 Escalatie',    cls: 'rev-escalate', next: 'new' }
+};
+REVIEW_META.checked.cls = 'rev-checked';
+
+let reviewStateMap = {};
+try { reviewStateMap = JSON.parse(localStorage.getItem('mena_osint_review_v1') || '{}'); } catch (e) {}
+
+function getReviewStatus(id) {
+  const v = reviewStateMap[id];
+  return (v && REVIEW_META[v]) ? v : 'new';
+}
+
+function cycleReviewStatus(id, evt) {
+  if (evt) evt.stopPropagation();
+  const cur = getReviewStatus(id);
+  reviewStateMap[id] = REVIEW_META[cur].next;
+  try { localStorage.setItem('mena_osint_review_v1', JSON.stringify(reviewStateMap)); } catch (e) {}
+  renderLists();
+}
+
+function resetAllFilters() {
+  currentFilter = 'all';
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chip-all')?.classList.add('active');
+  const sEl = document.getElementById('search-input');
+  const rEl = document.getElementById('rel-filter');
+  const dEl = document.getElementById('date-filter');
+  const wEl = document.getElementById('window-filter');
+  const rvEl = document.getElementById('review-filter');
+  if (sEl) sEl.value = '';
+  if (rEl) rEl.value = 'all';
+  if (dEl) dEl.value = 'all';
+  if (wEl) wEl.value = 'all';
+  if (rvEl) rvEl.value = 'all';
+  renderLists();
+}
+
+function renderHotspots(visibleItems) {
+  const box = document.getElementById('hotspot-chips');
+  if (!box) return;
+  const counts = new Map();
+  visibleItems.forEach(it => {
+    const loc = it.location || 'Onbekend';
+    counts.set(loc, (counts.get(loc) || 0) + 1);
+  });
+  const top = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  if (top.length === 0) {
+    box.innerHTML = '<span style="color:var(--muted);">Geen actieve locaties</span>';
+    return;
+  }
+  box.innerHTML = top.map(([loc, cnt]) =>
+    `<button type="button" class="hotspot-chip" onclick="focusLocationHotspot('${escapeHtml(loc.replace(/'/g, "\\'"))}')">📍 ${escapeHtml(loc)} (${cnt})</button>`
+  ).join('');
+}
+
+function focusLocationHotspot(locName) {
+  const match = OSINT_ITEMS.find(it => it.location === locName);
+  if (match) selectItem(match.id, true);
+}
+
+function requireOpsecCheck(checkboxId) {
+  const cb = document.getElementById(checkboxId);
+  if (cb && !cb.checked) {
+    alert('Bevestig eerst de OPSEC-check vóór je deelt of kopieert.');
+    return false;
+  }
+  return true;
+}
+
+function exportTeamJson() {
+  const defaultUrls = new Set(DEFAULT_SOURCES.map(x => x.url));
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    extraSources: MONITOR_SOURCES.filter(s => !defaultUrls.has(s.url)),
+    sourceReliabilities: MONITOR_SOURCES.map(s => ({ url: s.url, reliability: s.reliability || 'medium', active: s.active })),
+    customItems: OSINT_ITEMS.filter(it => it.isCustom),
+    reviewState: reviewStateMap
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `OSINT_Dashboard_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+}
+
+function importTeamJson(evt) {
+  const file = evt.target.files && evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function() {
+    try {
+      const data = JSON.parse(String(reader.result || '{}'));
+      if (Array.isArray(data.extraSources)) {
+        const seen = new Set(MONITOR_SOURCES.map(s => s.url));
+        data.extraSources.forEach(s => {
+          if (s && s.url && !seen.has(s.url)) {
+            MONITOR_SOURCES.unshift(s);
+            seen.add(s.url);
+          }
+        });
+        saveSourcesLocal();
+      }
+      if (Array.isArray(data.customItems)) {
+        const seenIds = new Set(OSINT_ITEMS.map(x => x.id));
+        data.customItems.forEach(it => {
+          if (it && it.id && !seenIds.has(it.id)) {
+            OSINT_ITEMS.unshift(it);
+            seenIds.add(it.id);
+          }
+        });
+        localStorage.setItem('mena_osint_custom_v1', JSON.stringify(OSINT_ITEMS.filter(x => x.isCustom).slice(0, 50)));
+      }
+      if (data.reviewState && typeof data.reviewState === 'object') {
+        reviewStateMap = { ...reviewStateMap, ...data.reviewState };
+        localStorage.setItem('mena_osint_review_v1', JSON.stringify(reviewStateMap));
+      }
+      sortItemsNewestFirst();
+      renderSourcesList();
+      renderLists();
+      alert('Team-backup succesvol geïmporteerd.');
+    } catch (e) {
+      alert('Kon het JSON-bestand niet lezen.');
+    }
+    evt.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// Vast referentiepunt op de kaart (geen live gebruikerslocatie)
+let customPickArmed = false;
+let customPinCoords = null;
+let customPinCircle = null;
+
+function armCustomPinMode() {
+  customPickArmed = true;
+  const btn = document.getElementById('btn-pick-pin');
+  if (btn) btn.textContent = '🎯 Klik op kaart...';
+  if (leafletMap) leafletMap.getContainer().style.cursor = 'crosshair';
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function getFilteredItems() {
+  sortItemsNewestFirst();
+  const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+  const relFilter = document.getElementById('rel-filter')?.value || 'all';
+  const dateFilter = document.getElementById('date-filter')?.value || 'all';
+  const winFilter = document.getElementById('window-filter')?.value || 'all';
+  const revFilter = document.getElementById('review-filter')?.value || 'all';
+  const nowTs = Date.now();
+  const maxAgeMs = { '24h': 24 * 3600e3, '48h': 48 * 3600e3, '7d': 7 * 24 * 3600e3 }[winFilter] || 0;
+
+  return OSINT_ITEMS.filter(it => {
+    if (!matchesActiveRegion(it.region)) return false;
+    if (currentFilter !== 'all' && it.category !== currentFilter) return false;
+    if (relFilter !== 'all' && getItemReliability(it) !== relFilter) return false;
+    if (dateFilter !== 'all' && it.date !== dateFilter) return false;
+    if (maxAgeMs > 0 && it.timestamp && (nowTs - it.timestamp) > maxAgeMs) return false;
+    if (revFilter !== 'all' && getReviewStatus(it.id) !== revFilter) return false;
+    if (!q) return true;
+    const srcText = (it.sources || [it.source || '']).join(' ');
+    return (it.title + ' ' + it.desc + ' ' + it.location + ' ' + srcText).toLowerCase().includes(q);
+  });
+}
+
+function updateCounters() {
+  const regCounts = {
+    all: OSINT_ITEMS.length,
+    mena_all: 0,
+    lebanon: 0,
+    iraq: 0,
+    syria: 0,
+    iran: 0,
+    mena_other: 0,
+    ukraine: 0,
+    netherlands: 0
+  };
+  OSINT_ITEMS.forEach(it => {
+    if (regCounts[it.region] !== undefined) regCounts[it.region]++;
+    if (MENA_REGIONS.has(it.region)) regCounts.mena_all++;
+  });
+  Object.keys(regCounts).forEach(k => {
+    const el = document.getElementById('rc-' + k);
+    if (el) el.textContent = regCounts[k];
+  });
+
+  const inReg = OSINT_ITEMS.filter(it => matchesActiveRegion(it.region));
+  const counts = { all: inReg.length, news: 0, incident: 0, threat: 0, protest: 0, security: 0, ci: 0 };
+  inReg.forEach(it => { if (counts[it.category] !== undefined) counts[it.category]++; });
+
+  document.getElementById('tab-btn-feed').textContent = `Meldingen (${counts.all})`;
+  document.getElementById('tab-btn-ci').textContent = `🕵️ Contra-Inl. (${counts.ci})`;
+  document.getElementById('chip-all').textContent = `Alles (${counts.all})`;
+  document.getElementById('chip-news').textContent = `Nieuws (${counts.news})`;
+  document.getElementById('chip-incident').textContent = `Incidenten (${counts.incident})`;
+  document.getElementById('chip-threat').textContent = `Bedreigingen (${counts.threat})`;
+  document.getElementById('chip-protest').textContent = `Protesten (${counts.protest})`;
+  document.getElementById('chip-security').textContent = `Leger (${counts.security})`;
+  document.getElementById('chip-ci').textContent = `🕵️ Contra-Inl. (${counts.ci})`;
+
+  document.getElementById('leg-news').textContent = `Actueel nieuws (${counts.news})`;
+  document.getElementById('leg-incident').textContent = `Incident (${counts.incident})`;
+  document.getElementById('leg-threat').textContent = `Bedreiging (${counts.threat})`;
+  document.getElementById('leg-protest').textContent = `Protest / Wegblokkade (${counts.protest})`;
+  document.getElementById('leg-security').textContent = `Leger / Veiligheid (${counts.security})`;
+  document.getElementById('leg-ci').textContent = `Contra-inlichtingen (${counts.ci})`;
+
+  const escalations = inReg.filter(it => getReviewStatus(it.id) === 'escalate' || it.category === 'threat');
+  const strip = document.getElementById('escalation-alert-strip');
+  const stripTxt = document.getElementById('escalation-alert-text');
+  if (strip && stripTxt) {
+    if (escalations.length > 0) {
+      strip.style.display = 'flex';
+      stripTxt.textContent = `🚨 ${escalations.length} escalatie-/dreigingsmelding(en) in ${REGION_CONFIG[activeRegion]?.label || 'deze regio'}`;
+    } else {
+      strip.style.display = 'none';
+    }
+  }
+
+  const threatBadge = document.getElementById('threat-level-badge');
+  if (counts.threat >= 3 || counts.incident >= 4) {
+    threatBadge.textContent = 'Dreigingsniveau: HOOG';
+    threatBadge.style.color = '#fca5a5';
+  } else {
+    threatBadge.textContent = 'Dreigingsniveau: VERHOOGD';
+    threatBadge.style.color = '#fcd34d';
+  }
+}
+
+function quickFilterEscalation() {
+  const revEl = document.getElementById('review-filter');
+  const hasManualEsc = OSINT_ITEMS.some(it => matchesActiveRegion(it.region) && getReviewStatus(it.id) === 'escalate');
+  if (hasManualEsc && revEl) {
+    revEl.value = 'escalate';
+    currentFilter = 'all';
+  } else {
+    currentFilter = 'threat';
+    if (revEl) revEl.value = 'all';
+  }
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chip-' + currentFilter)?.classList.add('active');
+  switchTab('feed', document.getElementById('tab-btn-feed'));
+  renderLists();
+}
+
+function pauseFailingSources() {
+  let paused = 0;
+  MONITOR_SOURCES.forEach(s => {
+    if (s.active && (s.lastStatus === 'error' || s.lastStatus === 'empty')) {
+      s.active = false;
+      paused++;
+    }
+  });
+  saveSourcesLocal();
+  renderSourcesList();
+  alert(`${paused} falende of lege bron(nen) gepauzeerd.`);
+}
+
+function enableAllSources() {
+  MONITOR_SOURCES.forEach(s => { s.active = true; });
+  saveSourcesLocal();
+  renderSourcesList();
+  runLiveRefresh();
+}
+
+function addPresetSourcePack(pack) {
+  const presets = {
+    ukraine: [
+      { id: 'pre_ua_1', region: 'ukraine', reliability: 'medium', name: 'Google Nieuws: Frontlinie & Luchtalarm UA', url: 'https://news.google.com/rss/search?q=(Kyiv+OR+Kharkiv+OR+Odesa+OR+Donetsk+OR+Zaporizhzhia)+Ukraine+when:2d&hl=en-US&gl=US&ceid=US:en', active: true }
+    ],
+    netherlands: [
+      { id: 'pre_nl_ncsc',  region: 'netherlands', reliability: 'high',   name: 'NCSC Nederland — Beveiligingsadviezen', url: 'https://advisories.ncsc.nl/rss/advisories', active: true },
+      { id: 'pre_nl_infra', region: 'netherlands', reliability: 'high',   name: 'Google Nieuws: Vitale Infra, Havens & Energie NL', url: 'https://news.google.com/rss/search?q=(Haven+Rotterdam+OR+Schiphol+OR+Eemshaven+OR+TenneT+OR+Gasunie+OR+Borssele)+Nederland+when:2d&hl=nl&gl=NL&ceid=NL:nl', active: true },
+      { id: 'pre_nl_orde',  region: 'netherlands', reliability: 'medium', name: 'Google Nieuws: Openbare Orde & Demonstraties NL', url: 'https://news.google.com/rss/search?q=(demonstratie+OR+wegblokkade+OR+noodbevel+OR+Den+Haag+OR+A12)+Nederland+when:2d&hl=nl&gl=NL&ceid=NL:nl', active: true }
+    ]
+  };
+  const list = presets[pack] || [];
+  const seen = new Set(MONITOR_SOURCES.map(s => s.url));
+  list.forEach(s => { if (!seen.has(s.url)) MONITOR_SOURCES.unshift(s); });
+  saveSourcesLocal();
+  renderSourcesList();
+  runLiveRefresh();
+}
+
+function renderLists() {
+  sortItemsNewestFirst();
+  syncDateFilterOptions();
+  updateCounters();
+  const visible = getFilteredItems();
+  const feedEl = document.getElementById('tab-feed');
+  feedEl.innerHTML = '';
+
+  if (visible.length === 0) {
+    feedEl.innerHTML = '<div class="card"><div class="card-desc">Geen meldingen gevonden voor deze regio of dit filter.</div></div>';
+    renderMarkers();
+    return;
+  }
+
+  renderHotspots(visible);
+  const locFreq = new Map();
+  visible.forEach(x => locFreq.set(x.location, (locFreq.get(x.location) || 0) + 1));
+
+  visible.forEach(item => {
+    const meta = CATEGORY_META[item.category] || CATEGORY_META.news;
+    const isSel = item.id === selectedId;
+    const srcList = item.sources || [item.source || 'Onbekend'];
+    const regName = (REGION_CONFIG[item.region] || REGION_CONFIG.all).label;
+    const rev = REVIEW_META[getReviewStatus(item.id)];
+    const locTotal = locFreq.get(item.location) || 1;
+    const bundleEntries = Array.isArray(item.bundledEntries) ? item.bundledEntries : [];
+
+    const relAge = formatRelativeAge(item.timestamp);
+    const card = document.createElement('div');
+    card.className = 'card' + (isSel ? ' selected' : '');
+    card.dataset.itemId = item.id;
+    card.style.borderLeft = `3px solid ${meta.color}`;
+    card.onclick = () => selectItem(item.id, true);
+    card.innerHTML = `
+      <div class="card-top">
+        <div>
+          <span class="badge ${item.category}">${meta.label}</span>
+          <span class="country-pill">${escapeHtml(regName)}</span>
+          <span class="${RELIABILITY_META[getItemReliability(item)].cls}">${RELIABILITY_META[getItemReliability(item)].short}</span>
+          <span class="rev-pill ${rev.cls}" title="Klik om beoordelingsstatus te wijzigen" onclick="cycleReviewStatus('${item.id}', event)">${rev.label}</span>
+          ${locTotal > 1 ? `<span class="hotspot-pill">📍 ${locTotal} op locatie</span>` : ''}
+          ${srcList.length > 1 ? `<span class="bundle-pill">🔗 ${srcList.length} bronnen gebundeld</span>` : ''}
+          ${item.autoTranslated ? '<span class="nl-pill">NL</span>' : ''}
+        </div>
+        <span class="card-time">${escapeHtml(item.date)} • ${escapeHtml(item.time)}${relAge ? ` (${escapeHtml(relAge)})` : ''}</span>
+      </div>
+      <div class="card-title">${escapeHtml(item.title)}</div>
+      <div style="font-size:11px; color:#93c5fd; margin:3px 0;">📍 ${escapeHtml(item.location)}</div>
+      <div class="card-desc">${escapeHtml(item.desc)}</div>
+      ${bundleEntries.length > 0 ? `<div class="bundle-box"><strong>Samengevoegde bronkoppen:</strong><br/>${bundleEntries.map(b => `• [${escapeHtml(b.time || '')}] <strong>${escapeHtml(b.source || '')}</strong>: ${escapeHtml(b.title || '')}`).join('<br/>')}</div>` : ''}
+      <div class="card-footer">
+        <span class="source-tag">Bronnen: ${escapeHtml(srcList.join(' • '))}</span>
+        <div class="card-quick-actions">
+          <button type="button" class="btn-xs" onclick="centerItemOnMap('${item.id}', event)" title="Centreer op kaart">🎯 Kaart</button>
+          <button type="button" class="btn-xs" onclick="copyItemQuick('${item.id}', event)" title="Kopieer samenvatting">📋 Kopieer</button>
+          ${item.url ? `<a class="card-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open bron ↗</a>` : ''}
+        </div>
+      </div>
+    `;
+    feedEl.appendChild(card);
+  });
+  renderCiTab();
+  renderMarkers();
+}
+
+function renderCiTab() {
+  const ciBox = document.getElementById('ci-feed-list');
+  if (!ciBox) return;
+  const ciItems = OSINT_ITEMS.filter(it => it.category === 'ci' && matchesActiveRegion(it.region));
+  ciBox.innerHTML = '';
+  if (ciItems.length === 0) {
+    ciBox.innerHTML = '<div class="card"><div class="card-desc">Geen contra-inlichtingen meldingen in deze regio.</div></div>';
+    return;
+  }
+  ciItems.forEach(item => {
+    const meta = CATEGORY_META.ci;
+    const srcList = item.sources || [item.source || 'Onbekend'];
+    const regName = (REGION_CONFIG[item.region] || REGION_CONFIG.all).label;
+    const card = document.createElement('div');
+    card.className = 'card' + (item.id === selectedId ? ' selected' : '');
+    card.style.borderLeft = '3px solid #ec4899';
+    card.onclick = () => selectItem(item.id, true);
+    card.innerHTML = `
+      <div class="card-top">
+        <div>
+          <span class="badge ci">Contra-inlichtingen</span>
+          <span class="country-pill">${escapeHtml(regName)}</span>
+          <span class="${RELIABILITY_META[getItemReliability(item)].cls}">${RELIABILITY_META[getItemReliability(item)].short}</span>
+        </div>
+        <span class="card-time">${escapeHtml(item.date)} • ${escapeHtml(item.time)}</span>
+      </div>
+      <div class="card-title">${escapeHtml(item.title)}</div>
+      <div style="font-size:11px; color:#f9a8d4; margin:3px 0;">📍 ${escapeHtml(item.location)}</div>
+      <div class="card-desc">${escapeHtml(item.desc)}</div>
+      <div class="card-footer">
+        <span class="source-tag">Bronnen: ${escapeHtml(srcList.join(' • '))}</span>
+        ${item.url ? `<a class="card-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open bron ↗</a>` : ''}
+      </div>
+    `;
+    ciBox.appendChild(card);
+  });
+}
+
+function prefillCiReport() {
+  document.getElementById('in-cat').value = 'ci';
+  const addTab = Array.from(document.querySelectorAll('.tab')).find(t => t.textContent.includes('+ Melding'));
+  switchTab('add', addTab);
+}
+
+function selectItem(id, panMap = true) {
+  const item = OSINT_ITEMS.find(x => x.id === id) || OSINT_ITEMS[0];
+  if (!item) return;
+  selectedId = item.id;
+  updateDetailCard(item);
+
+  if (panMap && leafletMap) {
+    leafletMap.setView([item.lat, item.lng], Math.max(leafletMap.getZoom(), 11));
+    if (document.getElementById('toggle-weather')?.checked) toggleWeatherLayer(true);
+  }
+  renderLists();
+}
+
+function setFilter(cat, el) {
+  currentFilter = cat;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderLists();
+}
+
+function switchTab(tabName, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tabName).classList.add('active');
+  const showFilter = tabName === 'feed';
+  document.getElementById('filter-bar').style.display = showFilter ? 'flex' : 'none';
+  document.getElementById('search-bar').style.display = showFilter ? 'block' : 'none';
+  if (tabName === 'sources') renderSourcesList();
+}
+
+function updateClock() {
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  try {
+    const now = new Date().toLocaleTimeString('nl-NL', { timeZone: cfg.tz, hour12: false });
+    const box = document.getElementById('region-clock-box');
+    const span = document.getElementById('local-clock-val');
+    if (box && span) {
+      box.firstChild.textContent = `${cfg.tzLabel}: `;
+      span.textContent = now;
+    }
+  } catch (e) {}
+}
+
+// --- BRONNEN & TELEGRAM BEHEREN ---
+function toggleSourcePlaceholder() {
+  const t = document.getElementById('src-type').value;
+  const inp = document.getElementById('src-value');
+  if (t === 'keyword') inp.placeholder = 'Bijv. Baghdad OR Erbil OR Basra';
+  else if (t === 'telegram') inp.placeholder = 'Bijv. sabereen_news (alleen kanaalnaam zonder @)';
+  else inp.placeholder = 'https://www.aljazeera.com/xml/rss/all.xml';
+}
+
+function renderSourcesList() {
+  const box = document.getElementById('sources-list');
+  const sumEl = document.getElementById('source-health-summary');
+  if (sumEl) {
+    const activeCnt = MONITOR_SOURCES.filter(s => s.active).length;
+    const okCnt = MONITOR_SOURCES.filter(s => s.lastStatus === 'ok').length;
+    const errCnt = MONITOR_SOURCES.filter(s => s.lastStatus === 'error').length;
+    sumEl.textContent = `Totaal: ${MONITOR_SOURCES.length} bronnen • Actief: ${activeCnt} • Werkend: ${okCnt} • Foutmelding: ${errCnt}`;
+  }
+  box.innerHTML = '';
+  MONITOR_SOURCES.forEach(src => {
+    const rLabel = (REGION_CONFIG[src.region] || REGION_CONFIG.all).label;
+    const row = document.createElement('div');
+    row.className = 'source-item';
+    row.innerHTML = `
+      <div class="source-item-info" title="${escapeHtml(src.url)}">
+        <strong style="color:${src.active ? '#34d399' : '#9ca3af'}">${src.active ? '●' : '○'} ${escapeHtml(src.name)}</strong>
+        <span class="country-pill">${escapeHtml(rLabel)}</span>
+        ${src.lastStatus === 'ok' ? `<span class="src-status-pill src-ok">✓ ${src.lastCount ?? 0} items • vers ${escapeHtml(src.lastFreshAt || src.lastChecked || '')}</span>` : ''}
+        ${src.lastStatus === 'empty' ? `<span class="src-status-pill src-empty">○ 0 items • check ${escapeHtml(src.lastChecked || '')}${src.lastFreshAt ? ' (laatst vers: ' + escapeHtml(src.lastFreshAt) + ')' : ''}</span>` : ''}
+        ${src.lastStatus === 'error' ? `<span class="src-status-pill src-err">✕ Fout • check ${escapeHtml(src.lastChecked || '')}${src.lastFreshAt ? ' (laatst vers: ' + escapeHtml(src.lastFreshAt) + ')' : ''}</span>` : ''}<br/>
+        <span style="color:var(--muted); font-size:10px;">${escapeHtml(src.url)}</span>
+      </div>
+      <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
+        <select onchange="setSourceReliability('${src.id}', this.value)" style="width:auto; padding:2px 4px; font-size:10px;" title="Betrouwbaarheid bron">
+          <option value="high" ${(src.reliability||'medium')==='high'?'selected':''}>🟢 Hoog</option>
+          <option value="medium" ${(src.reliability||'medium')==='medium'?'selected':''}>🟡 Gemiddeld</option>
+          <option value="low" ${(src.reliability||'medium')==='low'?'selected':''}>🔴 Laag</option>
+        </select>
+        <button class="btn-xs" onclick="toggleSource('${src.id}')">${src.active ? 'Pauze' : 'Aan'}</button>
+        <button class="btn-xs btn-danger" onclick="removeSource('${src.id}')">✕</button>
+      </div>
+    `;
+    box.appendChild(row);
+  });
+}
+
+function addMonitorSource() {
+  const name = document.getElementById('src-name').value.trim();
+  const reg = document.getElementById('src-region').value;
+  const type = document.getElementById('src-type').value;
+  const val = document.getElementById('src-value').value.trim();
+  if (!name || !val) {
+    alert('Vul een naam en een zoekwoord, Telegram-kanaal of RSS-adres in.');
+    return;
+  }
+
+  let finalUrl = val;
+  if (type === 'keyword') {
+    finalUrl = `https://news.google.com/rss/search?q=(${encodeURIComponent(val)})+when:2d&hl=en-US&gl=US&ceid=US:en`;
+  } else if (type === 'telegram') {
+    const cleanHandle = val.replace(/^@/, '').replace(/^https?:\/\/t\.me\/(s\/)?/, '').replace(/\/$/, '');
+    finalUrl = `https://rsshub.app/telegram/channel/${encodeURIComponent(cleanHandle)}`;
+  }
+
+  MONITOR_SOURCES.unshift({
+    id: 'src_' + Date.now(),
+    name: name,
+    region: reg,
+    url: finalUrl,
+    reliability: document.getElementById('src-reliability')?.value || 'medium',
+    active: true
+  });
+  saveSourcesLocal();
+  pushTeamState();
+  document.getElementById('src-name').value = '';
+  document.getElementById('src-value').value = '';
+  renderSourcesList();
+  runLiveRefresh();
+}
+
+function toggleSource(id) {
+  const s = MONITOR_SOURCES.find(x => x.id === id);
+  if (s) s.active = !s.active;
+  saveSourcesLocal();
+  pushTeamState();
+  renderSourcesList();
+}
+
+function removeSource(id) {
+  MONITOR_SOURCES = MONITOR_SOURCES.filter(x => x.id !== id);
+  saveSourcesLocal();
+  pushTeamState();
+  renderSourcesList();
+}
+
+function parseItemTimestamp(rawDateStr) {
+  if (!rawDateStr) return Date.now();
+  const parsed = Date.parse(rawDateStr);
+  if (!isNaN(parsed)) return parsed;
+  const isoTry = Date.parse(rawDateStr.replace(' ', 'T') + 'Z');
+  if (!isNaN(isoTry)) return isoTry;
+  return Date.now();
+}
+
+function formatRegionalDateTime(ts, tz) {
+  const dt = new Date(ts);
+  try {
+    const parts = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: tz || 'Asia/Beirut',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(dt).split(' ');
+    return { date: parts[0], time: parts[1] };
+  } catch (e) {
+    return { date: dt.toISOString().slice(0, 10), time: dt.toTimeString().slice(0, 5) };
+  }
+}
+
+async function fetchFeedItems(rssUrl, fallbackSource, srcObj = null) {
+  const chkTime = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  let hadError = false;
+  try {
+    const r = await fetchWithTimeout('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl));
+    const d = await r.json();
+    if (d.status === 'ok' && Array.isArray(d.items) && d.items.length > 0) {
+      if (srcObj) { srcObj.lastStatus = 'ok'; srcObj.lastCount = d.items.length; srcObj.lastChecked = chkTime; srcObj.lastFreshAt = chkTime; }
+      return d.items.slice(0, 12).map(it => ({
+        title: it.title || '',
+        desc: (it.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220),
+        pubDate: it.pubDate || '',
+        source: it.author || fallbackSource,
+        link: it.link || ''
+      }));
+    }
+  } catch (e) { hadError = true; }
+
+  try {
+    const r2 = await fetchWithTimeout('https://api.allorigins.win/get?url=' + encodeURIComponent(rssUrl));
+    const d2 = await r2.json();
+    if (d2 && d2.contents) {
+      const xml = new DOMParser().parseFromString(d2.contents, 'text/xml');
+      const items = Array.from(xml.querySelectorAll('item, entry')).slice(0, 12);
+      if (srcObj) {
+        srcObj.lastStatus = items.length > 0 ? 'ok' : 'empty';
+        srcObj.lastCount = items.length;
+        srcObj.lastChecked = chkTime;
+      }
+      if (items.length > 0 && srcObj) { srcObj.lastFreshAt = chkTime; }
+      if (items.length > 0) {
+        return items.map(n => ({
+          title: n.querySelector('title')?.textContent || '',
+          desc: (n.querySelector('description, summary')?.textContent || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220),
+          pubDate: n.querySelector('pubDate, updated')?.textContent || '',
+          source: n.querySelector('source')?.textContent || fallbackSource,
+          link: n.querySelector('link')?.getAttribute('href') || n.querySelector('link')?.textContent || ''
+        }));
+      }
+      return [];
+    }
+  } catch (e) { hadError = true; }
+
+  if (srcObj) {
+    srcObj.lastStatus = hadError ? 'error' : 'empty';
+    srcObj.lastCount = 0;
+    srcObj.lastChecked = chkTime;
+  }
+  return [];
+}
+
+function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const id = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  return fetch(url, { ...options, ...(ctrl ? { signal: ctrl.signal } : {}) })
+    .finally(() => { if (id) clearTimeout(id); });
+}
+
+async function runLiveRefresh() {
+  const statusBar = document.getElementById('feed-status-bar');
+  const activeSources = MONITOR_SOURCES.filter(s => s.active);
+  if (statusBar) statusBar.textContent = `⏳ ${activeSources.length} bronnen (MENA, Oekraïne & NL) scannen, bundelen & vertalen...`;
+
+  let addedCount = 0;
+  let bundledCount = 0;
+  let highAlertTriggered = false;
+  const existingUrls = new Set(OSINT_ITEMS.map(x => x.url).filter(Boolean));
+  const existingOrigTitles = new Set(OSINT_ITEMS.map(x => (x.origTitle || x.title).toLowerCase()));
+
+  try {
+  for (const src of activeSources) {
+    let items = [];
+    try {
+      items = await fetchFeedItems(src.url, src.name, src);
+    } catch (e) {
+      src.lastStatus = 'error';
+      src.lastChecked = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+      continue;
+    }
+    for (let idx = 0; idx < items.length; idx++) {
+      const raw = items[idx];
+      const origTitle = raw.title.replace(/\s+/g, ' ').trim();
+      if (!origTitle) continue;
+      if (existingOrigTitles.has(origTitle.toLowerCase())) continue;
+      if (raw.link && existingUrls.has(raw.link)) continue;
+
+      const combinedRaw = origTitle + ' ' + raw.desc;
+      const detected = detectRegionAndLocation(combinedRaw, src.region);
+      if (!detected) continue; // Alleen relevante regio's (MENA, Oekraïne & Nederland) toelaten
+
+      const ts = parseItemTimestamp(raw.pubDate);
+      const regCfg = REGION_CONFIG[detected.region] || REGION_CONFIG.all;
+      const formatted = formatRegionalDateTime(ts, regCfg.tz);
+      const cat = classifyText(combinedRaw);
+      const sourceName = (raw.source || src.name).trim();
+
+      const nlTitle = await translateToDutch(origTitle);
+      const finalTitle = nlTitle || origTitle;
+
+      // Dubbele-melding-bundeling
+      const similar = findSimilarExistingItem(finalTitle, detected.region, ts);
+      if (similar) {
+        if (!similar.sources) similar.sources = [similar.source || 'Bron'];
+        if (!Array.isArray(similar.bundledEntries)) similar.bundledEntries = [];
+        if (!similar.sources.includes(sourceName)) {
+          similar.sources.push(sourceName);
+          similar.bundledEntries.push({ source: sourceName, time: formatted.time, title: finalTitle });
+          bundledCount++;
+        }
+        existingOrigTitles.add(origTitle.toLowerCase());
+        if (raw.link) existingUrls.add(raw.link);
+        continue;
+      }
+
+      const nlDesc = raw.desc ? await translateToDutch(raw.desc) : `Live melding via ${sourceName}.`;
+
+      OSINT_ITEMS.push({
+        id: 'live_' + ts + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+        region: detected.region,
+        timestamp: ts,
+        date: formatted.date,
+        time: formatted.time,
+        category: cat,
+        location: detected.name,
+        lat: detected.lat,
+        lng: detected.lng,
+        origTitle: origTitle,
+        title: finalTitle,
+        desc: nlDesc || raw.desc,
+        sources: [sourceName],
+        reliability: src.reliability || 'medium',
+        url: raw.link || '',
+        autoTranslated: (finalTitle.toLowerCase() !== origTitle.toLowerCase())
+      });
+
+      if (cat === 'threat' || cat === 'incident') highAlertTriggered = true;
+      existingOrigTitles.add(origTitle.toLowerCase());
+      if (raw.link) existingUrls.add(raw.link);
+      addedCount++;
+    }
+  }
+
+  sortItemsNewestFirst();
+  if (addedCount > 0 && highAlertTriggered) playAlertBeep();
+
+  } catch (e) {
+    // Behoud bestaande items en toon melding in statusbalk
+  } finally {
+    sortItemsNewestFirst();
+    if (addedCount > 0 && highAlertTriggered) playAlertBeep();
+    const nowStr = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    renderLists();
+    renderSourcesList();
+    evaluateRouteSafety();
+    if (statusBar) statusBar.textContent = `🟢 +${addedCount} nieuw, ${bundledCount} gebundeld • ${nowStr}`;
+  }
+}
+
+// --- HANDMATIGE MELDING ---
+function addManualItem() {
+  const cat = document.getElementById('in-cat').value;
+  const locParts = document.getElementById('in-loc').value.split('|');
+  const reg = locParts[0] || 'lebanon';
+  const coords = locParts[1].split(',').map(Number);
+  const locName = locParts[2] || 'Midden-Oosten';
+  const title = document.getElementById('in-title').value.trim();
+  const desc = document.getElementById('in-desc').value.trim();
+  const source = document.getElementById('in-source').value.trim() || 'Team-melding';
+  const url = document.getElementById('in-url').value.trim();
+
+  if (!title) {
+    alert('Vul minimaal een korte titel in.');
+    return;
+  }
+
+  const ts = Date.now();
+  const regCfg = REGION_CONFIG[reg] || REGION_CONFIG.all;
+  const formatted = formatRegionalDateTime(ts, regCfg.tz);
+  const newItem = {
+    id: 'custom_' + ts + '_' + Math.random().toString(36).slice(2, 5),
+    region: reg,
+    timestamp: ts,
+    date: formatted.date,
+    time: formatted.time,
+    category: cat,
+    location: locName,
+    lat: coords[0] || 33.8886,
+    lng: coords[1] || 35.4955,
+    title: title,
+    desc: desc || title,
+    sources: [source],
+    reliability: document.getElementById('in-reliability')?.value || 'medium',
+    url: url,
+    isCustom: true
+  };
+
+  OSINT_ITEMS.unshift(newItem);
+  sortItemsNewestFirst();
+
+  try {
+    const prev = JSON.parse(localStorage.getItem('mena_osint_custom_v1') || '[]');
+    prev.unshift(newItem);
+    localStorage.setItem('mena_osint_custom_v1', JSON.stringify(prev));
+  } catch (e) {}
+
+  pushTeamState();
+  if (cat === 'threat' || cat === 'incident') playAlertBeep();
+
+  document.getElementById('in-title').value = '';
+  document.getElementById('in-desc').value = '';
+  document.getElementById('in-source').value = '';
+  document.getElementById('in-url').value = '';
+
+  switchTab('feed', document.getElementById('tab-btn-feed'));
+  selectItem(newItem.id, true);
+  evaluateRouteSafety();
+}
+
+
+function getCiItemsForActiveRegion() {
+  return OSINT_ITEMS.filter(it => it.category === 'ci' && matchesActiveRegion(it.region));
+}
+
+function openCiBriefingModal() {
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  document.getElementById('ci-region-name').textContent = cfg.label;
+  const ciItems = getCiItemsForActiveRegion();
+  const nowStr = new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
+
+  let out = `CONTRA-INLICHTINGEN & OPSEC BRIEFING — ${cfg.label.toUpperCase()}
+`;
+  out += `Gegenereerd op: ${nowStr} | Aantal CI-meldingen: ${ciItems.length}
+`;
+  out += `============================================================
+
+`;
+
+  if (ciItems.length === 0) {
+    out += `• Geen contra-inlichtingen meldingen in deze regio.
+`;
+  } else {
+    ciItems.forEach((it, i) => {
+      const srcs = (it.sources || [it.source || 'Onbekend']).join(', ');
+      const rel = RELIABILITY_META[getItemReliability(it)].short;
+      out += `${i + 1}. [${it.date} ${it.time}] ${it.location} — ${it.title}
+`;
+      out += `   Details: ${it.desc}
+`;
+      out += `   Betrouwbaarheid: ${rel} | Bronnen: ${srcs}${it.url ? ` | Link: ${it.url}` : ''}
+
+`;
+    });
+  }
+
+  document.getElementById('ci-briefing-box').value = out.trim();
+  document.getElementById('ci-modal').classList.add('open');
+}
+
+function downloadCiText() {
+  const txt = document.getElementById('ci-briefing-box').value;
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `OSINT_CI_Briefing_${activeRegion}_${new Date().toISOString().slice(0, 10)}.txt`;
+  a.click();
+}
+
+function downloadCiExcel() {
+  const ciItems = getCiItemsForActiveRegion();
+  const rows = ciItems.map(it => ({
+    'Land / Regio': (REGION_CONFIG[it.region] || REGION_CONFIG.all).label,
+    'Datum': it.date,
+    'Tijd': it.time,
+    'Locatie': it.location,
+    'CI-melding': it.title,
+    'Details': it.desc,
+    'Betrouwbaarheid': RELIABILITY_META[getItemReliability(it)].label,
+    'Bronnen': (it.sources || [it.source || '']).join(', '),
+    'Bronlink': it.url || ''
+  }));
+
+  const fileName = `OSINT_CI_${activeRegion}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  if (typeof XLSX !== 'undefined') {
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 26 }, { wch: 48 }, { wch: 52 }, { wch: 26 }, { wch: 32 }, { wch: 36 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Contra-Inlichtingen');
+    XLSX.writeFile(wb, fileName);
+  }
+}
+
+// --- 1-KLIK SITREP GENERATOR ---
+function openSitrepModal() {
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  document.getElementById('sitrep-region-name').textContent = cfg.label;
+  const items = getFilteredItems();
+
+  const byCat = { ci: [], threat: [], incident: [], protest: [], security: [], news: [] };
+  items.forEach(it => { if (byCat[it.category]) byCat[it.category].push(it); });
+
+  const nowStr = new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
+  let out = `SITUATIERAPPORT (SITREP) — ${cfg.label.toUpperCase()}\n`;
+  out += `Gegenereerd op: ${nowStr} | Totaal meldingen: ${items.length}\n`;
+  out += `====================================================\n\n`;
+
+  const sections = [
+    ['ci', '1. CONTRA-INLICHTINGEN & OPSEC (GPS / CYBER / SPIONAGE)'],
+    ['threat', '2. DREIGINGEN & WAARSCHUWINGEN'],
+    ['incident', '3. VEILIGHEIDSINCIDENTEN'],
+    ['protest', '4. PROTESTEN & WEGBLOKKADES'],
+    ['security', '5. MILITAIRE & VEILIGHEIDSONTWIKKELINGEN'],
+    ['news', '6. OVERIG RELEVANT NIEUWS']
+  ];
+
+  sections.forEach(([key, header]) => {
+    const list = byCat[key];
+    out += `${header} (${list.length})\n`;
+    if (list.length === 0) {
+      out += `• Geen meldingen in deze categorie.\n\n`;
+    } else {
+      list.slice(0, 8).forEach(it => {
+        const srcs = (it.sources || [it.source]).join(', ');
+        out += `• [${it.date} ${it.time}] ${it.location}: ${it.title}\n  (${RELIABILITY_META[getItemReliability(it)].short} — Bron: ${srcs})\n\n`;
+      });
+      out += `\n`;
+    }
+  });
+
+  document.getElementById('sitrep-box').value = out.trim();
+  document.getElementById('sitrep-modal').classList.add('open');
+}
+
+function sendSitrepWhatsApp() {
+  const txt = document.getElementById('sitrep-box').value;
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+}
+
+// --- EXCEL EXPORT ---
+function downloadExcel() {
+  const items = getFilteredItems();
+  const rows = items.map(it => ({
+    'Land / Regio': (REGION_CONFIG[it.region] || REGION_CONFIG.all).label,
+    'Datum': it.date,
+    'Tijd': it.time,
+    'Locatie': it.location,
+    'Incident / Melding': it.title,
+    'Categorie': (CATEGORY_META[it.category] || CATEGORY_META.news).label,
+    'Details': it.desc,
+    'Betrouwbaarheid': RELIABILITY_META[getItemReliability(it)].label,
+    'Bronnen': (it.sources || [it.source || '']).join(', '),
+    'Bronlink': it.url || '',
+    'Breedtegraad': it.lat,
+    'Lengtegraad': it.lng
+  }));
+
+  const fileName = `OSINT_Dashboard_${activeRegion}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  if (typeof XLSX !== 'undefined') {
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 26 }, { wch: 46 }, { wch: 18 }, { wch: 50 }, { wch: 26 }, { wch: 35 }, { wch: 11 }, { wch: 11 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'OSINT Overzicht');
+    XLSX.writeFile(wb, fileName);
+  }
+}
+
+// --- DELEN ---
+function generateShareableUrl() {
+  const defaultUrls = new Set(DEFAULT_SOURCES.map(x => x.url));
+  const extraSources = MONITOR_SOURCES
+    .filter(s => s.active && !defaultUrls.has(s.url))
+    .map(s => [s.name, s.url, s.region, s.reliability || 'medium']);
+
+  const customItems = OSINT_ITEMS
+    .filter(it => it.isCustom)
+    .slice(0, 10)
+    .map(it => [it.region, it.timestamp, it.date, it.time, it.category, it.location, it.lat, it.lng, it.title, it.desc, (it.sources || ['Team'])[0], it.url || '', it.reliability || 'medium']);
+
+  const baseUrl = window.location.href.split('#')[0];
+  const payload = {};
+  if (activeRegion !== 'all') payload.r = activeRegion;
+  if (teamRoom) payload.t = teamRoom;
+  if (extraSources.length) payload.s = extraSources;
+  if (customItems.length) payload.c = customItems;
+
+  if (Object.keys(payload).length === 0) return baseUrl;
+  return `${baseUrl}#s=${encodeCompactState(payload)}`;
+}
+
+function openShareModal() {
+  const url = generateShareableUrl();
+  document.getElementById('share-url-box').value = url;
+  document.getElementById('url-length-info').textContent = url.length;
+  document.getElementById('local-file-warning').style.display = window.location.protocol === 'file:' ? 'block' : 'none';
+  document.getElementById('share-modal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+async function copyTextFromId(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.select();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(el.value);
+    } else {
+      document.execCommand('copy');
+    }
+    alert(msg);
+  } catch (e) {
+    alert('Kopiëren mislukt — selecteer de tekst handmatig en druk op Ctrl+C / Cmd+C.');
+  }
+}
+
+function shareViaWhatsApp() {
+  const url = generateShareableUrl();
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  const top = getFilteredItems().slice(0, 5).map(it => `• [${it.date} ${it.time}] ${it.location}: ${it.title}`).join('\n');
+  const msg = `📍 *MENA OSINT Dashboard — ${cfg.label}*\n\n${top}\n\n🔗 Open dashboard & werk mee:\n${url}`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+}
+
+function shareViaEmail() {
+  const url = generateShareableUrl();
+  const cfg = REGION_CONFIG[activeRegion] || REGION_CONFIG.all;
+  const top = getFilteredItems().slice(0, 12).map(it => `[${it.date} ${it.time}] (${it.location}) ${it.title} — Bronnen: ${(it.sources || []).join(', ')}`).join('\n');
+  const subject = `MENA OSINT Dashboard — ${cfg.label}`;
+  const body = `Live overzicht (${cfg.label}):\n\n${top}\n\nOpen het dashboard:\n${url}`;
+  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+async function nativeShareSheet() {
+  const url = generateShareableUrl();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'MENA OSINT Dashboard', url }); return; } catch (e) {}
+  }
+  copyTextFromId('share-url-box', 'Link gekopieerd!');
+}
+
+function downloadHtmlSnapshot() {
+  const url = generateShareableUrl();
+  const hashPart = url.includes('#') ? url.split('#')[1] : '';
+  const stateScript = hashPart ? `<script>window.location.hash = "${hashPart}";<\/script>` : '';
+  const docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML.replace('</head>', stateScript + '\n</head>');
+  const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `OSINT_Dashboard_Dashboard_${new Date().toISOString().slice(0, 10)}.html`;
+  a.click();
+}
+
+function toggleAutoRefresh() {
+  const btn = document.getElementById('btn-live');
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    btn.classList.remove('active-toggle');
+    btn.textContent = 'Auto: UIT';
+  } else {
+    btn.classList.add('active-toggle');
+    btn.textContent = 'Auto: AAN (60s)';
+    runLiveRefresh();
+    autoTimer = setInterval(runLiveRefresh, 60000);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+
+function formatRelativeAge(ts) {
+  if (!ts || isNaN(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+  if (diffSec < 60) return 'zojuist';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} min geleden`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 48) return `${diffHr} u geleden`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays} d geleden`;
+}
+
+
+function copyItemQuick(id, evt) {
+  if (evt) evt.stopPropagation();
+  const it = OSINT_ITEMS.find(x => x.id === id);
+  if (!it) return;
+  const srcs = (it.sources || [it.source || 'Onbekend']).join(', ');
+  const relAge = formatRelativeAge(it.timestamp);
+  const txt = `[${it.date} ${it.time}${relAge ? ' • ' + relAge : ''}] ${it.location} — ${it.title}
+${it.desc}
+Bronnen: ${srcs}${it.url ? '
+' + it.url : ''}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).catch(() => {});
+  }
+}
+
+function centerItemOnMap(id, evt) {
+  if (evt) evt.stopPropagation();
+  const it = OSINT_ITEMS.find(x => x.id === id);
+  if (!it) return;
+  selectedId = it.id;
+  updateDetailCard(it);
+  if (leafletMap) {
+    leafletMap.setView([it.lat, it.lng], Math.max(leafletMap.getZoom(), 11));
+  }
+  document.querySelectorAll('#tab-feed .card').forEach(el => {
+    el.classList.toggle('selected', el.dataset.itemId === it.id);
+  });
+  renderMarkers();
+}
+
+function updateDetailCard(item) {
+  if (!item) return;
+  const meta = CATEGORY_META[item.category] || CATEGORY_META.news;
+  const srcList = item.sources || [item.source || 'Onbekend'];
+  const badge = document.getElementById('d-badge');
+  badge.className = 'badge ' + item.category;
+  badge.textContent = meta.label;
+  document.getElementById('d-country').textContent = (REGION_CONFIG[item.region] || REGION_CONFIG.all).label;
+  document.getElementById('d-title').textContent = item.title;
+  const relObj = RELIABILITY_META[getItemReliability(item)];
+  const relAge = formatRelativeAge(item.timestamp);
+  document.getElementById('d-meta').textContent = `📍 ${item.location} • ${item.date} (${item.time}${relAge ? ' • ' + relAge : ''}) • ${relObj.label}`;
+  document.getElementById('d-desc').textContent = item.desc;
+  document.getElementById('d-source').innerHTML = `Bronnen: <strong>${escapeHtml(srcList.join(', '))}</strong>` +
+    (item.url ? ` • <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" style="color:#60a5fa;">Bekijk bron ↗</a>` : '');
+  document.getElementById('d-gmaps-link').href = `https://www.google.com/maps/@${item.lat},${item.lng},15z/data=!5m1!1e1`;
+}
+
+
+let mobileToolsExpanded = false;
+function toggleMobileMapTools() {
+  mobileToolsExpanded = !mobileToolsExpanded;
+  const btn = document.getElementById('btn-mobile-tools');
+  const layers = document.querySelector('.map-layers-box');
+  const route = document.querySelector('.route-alert-box');
+  const leg = document.querySelector('.legend');
+  [layers, route, leg].forEach(el => {
+    if (!el) return;
+    el.classList.toggle('mobile-collapsed', !mobileToolsExpanded);
+  });
+  if (btn) btn.textContent = mobileToolsExpanded ? '▴ Verberg Kaartlagen & Route' : '▾ Kaartlagen, Route & Legenda';
+}
+function syncMobileToolsVisibility() {
+  const isMobile = window.innerWidth <= 960;
+  const btn = document.getElementById('btn-mobile-tools');
+  const layers = document.querySelector('.map-layers-box');
+  const route = document.querySelector('.route-alert-box');
+  const leg = document.querySelector('.legend');
+  if (!isMobile) {
+    [layers, route, leg].forEach(el => el && el.classList.remove('mobile-collapsed'));
+    return;
+  }
+  [layers, route, leg].forEach(el => {
+    if (el) el.classList.toggle('mobile-collapsed', !mobileToolsExpanded);
+  });
+  if (btn) btn.textContent = mobileToolsExpanded ? '▴ Verberg Kaartlagen & Route' : '▾ Kaartlagen, Route & Legenda';
+}
+
+
+let highReliabilityOnly = false;
+function toggleHighReliabilityOnly() {
+  highReliabilityOnly = !highReliabilityOnly;
+  const btn = document.getElementById('btn-high-rel');
+  const sel = document.getElementById('rel-filter');
+  if (sel) sel.value = highReliabilityOnly ? 'high' : 'all';
+  if (btn) btn.classList.toggle('active-toggle', highReliabilityOnly);
+  renderLists();
+}
+
+// Start
+loadSavedOrSharedState();
+setInterval(updateClock, 1000);
+updateClock();
+initMap();
+if (activeRegion !== 'all') {
+  const btn = document.querySelector(`.region-btn[data-region="${activeRegion}"]`);
+  setRegion(activeRegion, btn);
+} else {
+  selectItem(selectedId, false);
+}
+renderSourcesList();
+startTeamSyncLoop();
+function syncMapLayout() {
+  if (!leafletMap) {
+    if (typeof L !== 'undefined') initMap();
+    return;
+  }
+  leafletMap.invalidateSize({ pan: false });
+}
+window.addEventListener('load', () => { syncMapLayout(); setTimeout(syncMapLayout, 250); });
+window.addEventListener('resize', () => { syncMapLayout(); syncMobileToolsVisibility(); });
+syncMobileToolsVisibility();
+setTimeout(syncMapLayout, 300);
+setTimeout(syncMapLayout, 900);
+runLiveRefresh();
+autoTimer = setInterval(runLiveRefresh, 60000);
+</script>
+</body>
+</html>
